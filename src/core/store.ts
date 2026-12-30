@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Claim, EffectState, FencedResult, JobRecord, JobState } from '../contract.js';
 import { query, withTransaction, type Pool } from '../db/pool.js';
-import type { EffectStore, JobStore } from '../ports.js';
+import type { ClaimOptions, EffectStore, JobStore } from '../ports.js';
 import { StoreError } from './errors.js';
 import { canonicalJson, evidenceJson, evidenceText, jsonText, sha256 } from './json.js';
 import {
@@ -48,7 +48,13 @@ const JOB = jobColumns('j');
 const STEP = stepColumns('s');
 const EFFECT = effectColumns('e');
 
-export function createJobStore(pool: Pool): JobStore {
+/** Explicit bulk operations for callers that already have capacity for the whole group. */
+export interface BatchJobStore extends JobStore {
+  claimMany(worker: string, leaseSeconds: number, count: number, opts?: ClaimOptions): Promise<Claim[]>;
+  completeMany(entries: readonly { claim: Claim; result: unknown }[]): Promise<FencedResult<JobRecord>[]>;
+}
+
+export function createJobStore(pool: Pool): BatchJobStore {
   /** Ends the attempt: moves the job, closes the attempt row and logs both, or is fenced out. */
   async function endAttempt(
     claim: Claim,
@@ -96,8 +102,79 @@ export function createJobStore(pool: Pool): JobStore {
         evidenceJson(end.reason === undefined ? {} : { reason: end.reason }),
         ...(end.values ?? []),
       ],
+      end.outcome === 'completed' ? 'bp-complete-v1' : undefined,
     );
     return rows[0] ? { ok: true, value: toJob(rows[0]) } : FENCED_OUT;
+  }
+
+  async function claimMany(workerId: string, leaseSeconds: number, count: number, opts: ClaimOptions = {}) {
+    if (!Number.isSafeInteger(count) || count < 1) throw new RangeError('invalid batch size');
+    const { rows } = await query<JobRow & { resume_step: number }>(
+      pool,
+      `with candidate as materialized (
+         select job_id, state, lease_owner, lease_generation
+           from bp_jobs
+          where attempts < max_attempts
+            and ( (state = 'pending' and run_after <= now())
+               or (state = 'running' and lease_until < now()) )
+            and ($3::text[] is null or adapter = any($3))
+            and ($4::text is null or tenant = $4)
+          order by priority desc, run_after, created_at
+            for update skip locked
+          limit ${count === 1 ? 1 : '$5'}
+       ), claimed as (
+         update bp_jobs j
+            set state = 'running',
+                lease_owner = $1,
+                lease_generation = j.lease_generation + 1,
+                lease_until = now() + make_interval(secs => $2),
+                attempts = j.attempts + 1,
+                updated_at = now()
+           from candidate c
+          where j.job_id = c.job_id
+         returning j.*
+       ), superseded as (
+         update bp_attempts a
+            set ended_at = now(), outcome = 'lease_expired'
+           from candidate c
+          where c.state = 'running'
+            and a.job_id = c.job_id and a.generation = c.lease_generation
+            and a.ended_at is null
+       ), attempt as (
+         insert into bp_attempts (job_id, generation, worker_id, detail)
+         select job_id, lease_generation, lease_owner,
+                jsonb_build_object('code_version', code_version)
+           from claimed
+       ), logged as (
+         insert into bp_events (job_id, kind, detail)
+         select job_id, 'lease_expired', jsonb_build_object(
+                  'state', state, 'generation', lease_generation, 'worker_id', lease_owner)
+           from candidate where state = 'running'
+         union all
+         select job_id, 'claimed', jsonb_build_object(
+                  'state', state, 'generation', lease_generation, 'worker_id', lease_owner,
+                  'attempt', attempts, 'code_version', code_version)
+           from claimed
+       )
+       select ${JOB},
+              (select coalesce(
+                        min(s.ordinal) filter (
+                          where s.state <> 'completed' or s.code_version is distinct from j.code_version),
+                        max(s.ordinal) + 1,
+                        0)
+                 from bp_steps s
+                where s.job_id = j.job_id) as resume_step
+         from claimed j`,
+      [workerId, leaseLength(leaseSeconds), opts.adapters ?? null, opts.tenant ?? null, ...(count === 1 ? [] : [count])],
+      count === 1 ? 'bp-claim-v1' : 'bp-claim-many-v1',
+    );
+    return rows.map(({ resume_step, ...row }) => {
+      const job = toJob(row);
+      return {
+        job, generation: job.lease_generation, worker_id: workerId,
+        lease_until: job.lease_until!, attempt: job.attempts, resume_step,
+      };
+    });
   }
 
   return {
@@ -151,76 +228,49 @@ export function createJobStore(pool: Pool): JobStore {
       throw new Error(`submission key ${submissionKey} keeps being created and deleted`);
     },
 
-    async claim(workerId, leaseSeconds, opts = {}) {
-      const { rows } = await query<JobRow & { resume_step: number }>(
-        pool,
-        `with candidate as materialized (
-           select job_id, state, lease_owner, lease_generation
-             from bp_jobs
-            where attempts < max_attempts
-              and ( (state = 'pending' and run_after <= now())
-                 or (state = 'running' and lease_until < now()) )
-              and ($3::text[] is null or adapter = any($3))
-              and ($4::text is null or tenant = $4)
-            order by priority desc, run_after, created_at
-              for update skip locked
-            limit 1
-         ), claimed as (
+    async claim(workerId, leaseSeconds, opts) {
+      return (await claimMany(workerId, leaseSeconds, 1, opts))[0] ?? null;
+    },
+
+    claimMany,
+
+    async completeMany(entries) {
+      if (!entries.length) return [];
+      const inputs = entries.map(({ claim, result }) => ({
+        id: claim.job.job_id, generation: claim.generation, worker: claim.worker_id,
+        output: jsonText(result),
+      }));
+      if (new Set(inputs.map(i => i.id)).size !== inputs.length) {
+        throw new Error('duplicate job in completion batch');
+      }
+      // Each row passes the same ownership test as complete(). A stale member
+      // is omitted by UPDATE and mapped back to fenced_out in input order.
+      const { rows } = await query<JobRow>(pool,
+        `with ended as (
            update bp_jobs j
-              set state = 'running',
-                  lease_owner = $1,
-                  lease_generation = j.lease_generation + 1,
-                  lease_until = now() + make_interval(secs => $2),
-                  attempts = j.attempts + 1,
-                  updated_at = now()
-             from candidate c
-            where j.job_id = c.job_id
-           returning j.*
-         ), superseded as (
-           update bp_attempts a
-              set ended_at = now(), outcome = 'lease_expired'
-             from candidate c
-            where c.state = 'running'
-              and a.job_id = c.job_id and a.generation = c.lease_generation
-              and a.ended_at is null
-         ), attempt as (
-           insert into bp_attempts (job_id, generation, worker_id, detail)
-           select job_id, lease_generation, lease_owner,
-                  jsonb_build_object('code_version', code_version)
-             from claimed
+              set state = 'completed', lease_owner = null, lease_until = null,
+                  updated_at = now(), result = i.output::jsonb
+             from jsonb_to_recordset($1::jsonb) as i(id text, generation bigint, worker text, output text)
+            where j.job_id = i.id and j.lease_generation = i.generation and j.lease_owner = i.worker
+              and j.state = 'running' and j.lease_until > now()
+           returning j.*, i.worker
+         ), closed as (
+           update bp_attempts a set ended_at = now(), outcome = 'completed', detail = coalesce(a.detail, '{}')
+             from ended e where a.job_id = e.job_id and a.generation = e.lease_generation
          ), logged as (
            insert into bp_events (job_id, kind, detail)
-           select job_id, 'lease_expired', jsonb_build_object(
-                    'state', state, 'generation', lease_generation, 'worker_id', lease_owner)
-             from candidate where state = 'running'
-           union all
-           select job_id, 'claimed', jsonb_build_object(
-                    'state', state, 'generation', lease_generation, 'worker_id', lease_owner,
-                    'attempt', attempts, 'code_version', code_version)
-             from claimed
+           select job_id, 'completed', jsonb_build_object(
+             'state', state, 'generation', lease_generation, 'worker_id', worker)
+             from ended
          )
-         select ${JOB},
-                (select coalesce(
-                          min(s.ordinal) filter (
-                            where s.state <> 'completed' or s.code_version is distinct from j.code_version),
-                          max(s.ordinal) + 1,
-                          0)
-                   from bp_steps s
-                  where s.job_id = j.job_id) as resume_step
-           from claimed j`,
-        [workerId, leaseLength(leaseSeconds), opts.adapters ?? null, opts.tenant ?? null],
+         select ${JOB} from ended j`,
+        [JSON.stringify(inputs)], 'bp-complete-many-v1',
       );
-      if (!rows[0]) return null;
-      const { resume_step, ...row } = rows[0];
-      const job = toJob(row);
-      return {
-        job,
-        generation: job.lease_generation,
-        worker_id: workerId,
-        lease_until: job.lease_until!,
-        attempt: job.attempts,
-        resume_step,
-      };
+      const completed = new Map(rows.map(row => [row.job_id, toJob(row)]));
+      return inputs.map(({ id }) => {
+        const value = completed.get(id);
+        return value ? { ok: true as const, value } : FENCED_OUT;
+      });
     },
 
     async renew(claim, leaseSeconds) {

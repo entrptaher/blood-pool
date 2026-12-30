@@ -38,15 +38,12 @@ receiver's `/stats` endpoint which mode it runs in and declares that deduplicati
 the driver, because the receiver in `dedupe` mode honours the effect key and the one in `no-dedupe`
 mode does not. Replaying an unresolved intent makes the engine query by key. A positive lookup
 supplies the receiver digest. A negative lookup authorizes another POST only when a second POST
-cannot duplicate the effect — the destination deduplicates, or the key already has a recorded
-outcome. Otherwise the engine records `unknown` and holds the job. The benchmark does not inspect
+cannot duplicate the effect — the destination deduplicates, or the operator authorized one resend. Otherwise the engine records `unknown` and holds the job. The benchmark does not inspect
 the receiver's private state to detect that race.
 
-A dropped reply in a live attempt follows a different path. The engine records `unknown` and
-immediately parks the job in `held`. It does not perform a lookup on that path. This differs from
-the immediate reconciliation described in the [generic contract](../../CONTRACT.md). Only an
-operator may release a held job, so recovery passes leave it held. The checker accepts held jobs.
-See the [raw results](../../results/bp/summary.tsv) for separate completion and hold counts.
+A dropped reply now triggers one read-only query in the same attempt. A receipt confirms
+delivery. A miss or failed lookup preserves the hold. The [original run](../../results/bp/summary.tsv)
+predates this change. See the [updated comparison](../../matched/README.md) for the new counts.
 
 ## Fault boundaries
 

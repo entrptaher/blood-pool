@@ -98,6 +98,7 @@ Read by `bp api` and `bp worker` (`src/api/config.ts`, `src/db/pool.ts`):
 | `BP_ALLOW_DEGRADED_ISOLATION` | off | `1` or `true` waives the `pid` boundary, and only that one. |
 | `BP_API_PORT` | `8080` | Port for `bp api`. |
 | `BP_POOL_MAX` | `10` | Postgres pool size. |
+| `BP_PREPARED` | off | Set to `1` to reuse named claim and completion statements on compatible PostgreSQL sessions. |
 | `BP_NAME` | `blood-pool` | Postgres `application_name`. |
 | `BP_DESTINATION_<ID>_URL` | none | `POST` endpoint for destination `<ID>`. |
 | `BP_DESTINATION_<ID>_QUERY_URL` | none | `GET ?key=<effect key>` lookup endpoint. Without it the driver cannot query. |
@@ -180,9 +181,9 @@ control protocol — is in [adapters.md](docs/adapters.md).
 
 ## The `held` state
 
-When the runtime cannot classify what a destination did — a timeout, a dropped connection, a 5xx, or
-a lookup that cannot exclude a request still in flight — it records the effect as `unknown` and moves
-the job to `held`. A held job is not claimed, not swept and never failed or completed by a worker.
+After an ambiguous send, the runtime makes one read-only receipt lookup when the destination
+supports it and the call has not been cancelled. A positive answer confirms the delivery.
+If delivery remains uncertain, the runtime records the effect as `unknown` and moves the job to `held`. A held job is not claimed, not swept and never failed or completed by a worker.
 It is a correct outcome that needs an operator decision, not an automatic recovery.
 
 ```bash
@@ -212,12 +213,13 @@ The offline worker requires a reviewed command and a working VM. It never falls 
   kernel and apply no system call filter; [security.md](docs/security.md) says what that leaves
   open.
 - **You need the SDK socket inside an Olostep guest.** The VM path accepts offline JSON commands only.
-- **You want a queue whose throughput is the deciding factor.** The measured numbers, and what they
-  do and do not cover, are in [comparison.md](docs/comparison.md).
+- **You want a queue whose throughput is the deciding factor.** See the [matched queue runs](bench/matched/README.md) before choosing a configuration.
 
 ## Verification
 
-[Recovery and strict worker results](bench/results/strict/README.md) cover 16 failure cases and a separate 864-job run. The Linux suite includes a deterministic Olostep protocol fixture. To test actual VM execution on a compatible host, set `BP_TEST_OLOSTEP_BIN` to the absolute CLI path and use a disposable PostgreSQL database.
+[Matched queue benchmarks and recovery](bench/matched/README.md) compare Blood Pool, BullMQ and pg-boss on the same jobs.
+
+[Earlier recovery and strict worker results](bench/results/strict/README.md) cover 16 failure cases and a separate 864-job run. The Linux suite includes a deterministic Olostep protocol fixture. To test actual VM execution on a compatible host, set `BP_TEST_OLOSTEP_BIN` to the absolute CLI path and use a disposable PostgreSQL database.
 
 ```sh
 npm run build

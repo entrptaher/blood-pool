@@ -46,7 +46,13 @@ export async function query<T = Record<string, unknown>>(
   pool: Pool,
   text: string,
   values?: unknown[],
+  statement?: string,
 ): Promise<QueryResult<T>> {
+  // Only stable SQL shapes can be named. Opt in on connections that support
+  // session-scoped prepared statements (some transaction poolers do not).
+  if (statement && process.env.BP_PREPARED === '1') {
+    return (await pool.query({ name: statement, text, values })) as unknown as QueryResult<T>;
+  }
   return (await pool.query(text, values)) as unknown as QueryResult<T>;
 }
 

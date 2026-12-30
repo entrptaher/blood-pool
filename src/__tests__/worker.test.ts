@@ -54,7 +54,7 @@ async function state(id: string, target: JobState) {
 
 const receipt = { delivery: 17 };
 
-async function setup(t: TestContext, status: number | 'delay' = 200, options: Partial<RuntimeOptions> = {}) {
+async function setup(t: TestContext, status: number | 'delay' | 'drop' = 200, options: Partial<RuntimeOptions> = {}) {
   const root = await mkdtemp('/tmp/bp-worker-');
   const workRoot = join(root, 'work');
   const posts: { key: string; body: unknown }[] = [];
@@ -66,11 +66,13 @@ async function setup(t: TestContext, status: number | 'delay' = 200, options: Pa
     if (req.method === 'GET') {
       const key = new URL(req.url!, 'http://localhost').searchParams.get('key')!;
       queries.push(key);
-      res.end(JSON.stringify({ found: posts.some(post => post.key === key), receipt }));
+      const found = status !== 503 && posts.some(post => post.key === key);
+      res.end(JSON.stringify(found ? { found, receipt } : { found }));
       return;
     }
     posts.push({ key: String(req.headers['idempotency-key']), body: await json(req) });
     if (status === 'delay') waiting.push(res);
+    else if (status === 'drop') req.socket.destroy();
     else if (status === 200) respond(res);
     else res.writeHead(status).end();
   });
@@ -124,6 +126,20 @@ test('report completes in the sandbox with durable steps, artifact and engine re
   assert.equal(events.filter(e => e.kind === 'degraded_isolation').length, (await runtime.sandbox.probe()).pid ? 0 : 1);
 });
 
+test('a dropped HTTP acknowledgement completes via one receipt query without a second POST', async t => {
+  const { runtime, submit, posts, queries } = await setup(t, 'drop');
+  const id = await submit();
+  await runtime.start();
+  const job = await state(id, 'completed');
+  const key = effectKey(id, 1, 'echo');
+  assert.equal(job.attempts, 1);
+  assert.deepEqual(job.result, { receipt });
+  assert.deepEqual(posts.map(p => p.key), [key]);
+  assert.deepEqual(queries, [key]);
+  assert.equal((await runtime.effectStore.getEffect(key))?.state, 'confirmed');
+  assert.equal((await store.listEvents(id)).some(e => e.kind === 'held'), false);
+});
+
 test('HTTP 503 holds an unknown effect across further claims and sweeps', async t => {
   const { runtime, submit, posts } = await setup(t, 503, { leaseSeconds: 0.6 });
   const id = await submit();
@@ -154,7 +170,7 @@ test('operator confirmation returns held work to pending and completes without a
   assert.equal(job.lease_generation, 2);
   assert.deepEqual(job.result, { receipt });
   assert.equal(posts.length, 1);
-  assert.deepEqual(queries, []);
+  assert.deepEqual(queries, [key]);
   assert.equal((await runtime.effectStore.getEffect(key))?.attempts, 1);
 });
 

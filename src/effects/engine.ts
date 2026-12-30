@@ -38,11 +38,29 @@ async function dispatch(
         };
       }
     }
-    return await driver.send(effect_key, request, ctx);
   } catch (error) {
     // A failed lookup is never evidence that the effect is missing.
     return { outcome: 'unknown', reason: error instanceof Error ? error.message : 'destination unavailable' };
   }
+
+  let sent: SendResult;
+  try {
+    sent = await driver.send(effect_key, request, ctx);
+  } catch (error) {
+    sent = { outcome: 'unknown', reason: error instanceof Error ? error.message : 'destination unavailable' };
+  }
+
+  // A lost reply can hide a successful send. Ask once under the driver's
+  // normal query deadline. A miss or failed read never grants another send.
+  if (sent.outcome === 'unknown' && driver.capabilities.query && !ctx.signal.aborted) {
+    try {
+      const result = await driver.query(effect_key, request, ctx);
+      if (result.found === true) return { outcome: 'accepted', receipt: result.receipt };
+    } catch {
+      // Preserve the original delivery error for review.
+    }
+  }
+  return sent;
 }
 
 export function createEffectEngine({

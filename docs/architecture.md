@@ -71,7 +71,8 @@ stops and reports it as a blocker instead of editing them.
 4. **Intent is recorded before dispatch.** `bp_effects` gets its row in state `intent`, fenced, in
    its own committed transaction *before* any bytes leave the process. A crash between the two is
    the case the whole design exists for.
-5. **Unknown is not failure.** A timeout, a dropped connection or a 5xx is `unknown`. The effect row
+5. **Uncertain outcomes require evidence.** A timeout, a dropped connection or a 5xx can hide success.
+   If the receipt check cannot confirm delivery, the effect row
    moves to `unknown` and the job moves to `held`. A `held` job is never claimed by a worker and is
    never swept; only an operator decision moves it out.
 6. **Submission is idempotent per caller intent.** `(tenant, submission_key)` is unique. Reusing a
@@ -137,7 +138,9 @@ itself.
 4. `effect.state === 'failed'` → return `{ status: 'failed', reason: last_error }`.
 5. `created === false` and the driver can query → `driver.query(effect_key, request)`. Found →
    `recordAttempt(accepted, receipt)` → confirmed. A miss permits a send only if the destination deduplicates or this caller consumed the grant. A missing or failed lookup holds the job.
-6. `driver.send(effect_key, request, ctx)`. Classify:
+6. `driver.send(effect_key, request, ctx)`. If this throws or returns `unknown`, the engine
+   asks a query-capable destination once for a receipt unless cancelled. A positive answer
+   counts as acceptance. A failed or negative check preserves the original uncertainty.
    * `accepted` → `recordAttempt(accepted)` → `{ status: 'confirmed', receipt }`
    * `refused` → `recordAttempt(refused)` → `{ status: 'failed', reason }` (job is not held)
    * `unknown` → `recordAttempt(unknown)` → `store.hold(claim, reason)` →

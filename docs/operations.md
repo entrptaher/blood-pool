@@ -204,13 +204,13 @@ The engine records the intent row first, then dispatches (`src/effects/engine.ts
      sent;
    - otherwise the driver is asked first. `found` confirms the effect without sending;
    - after a miss, the receiver must deduplicate or this declaration must have consumed an explicit single-use resend grant. Otherwise the engine holds the job.
-4. Otherwise one `send`. A 2xx is `accepted`; a known deterministic 4xx is `refused` (the job is not
-   held); everything else — 5xx, 408, 409, 429, 3xx, a timeout, a dropped connection, a failed
-   lookup — is `unknown`, and the job is held. The refused statuses are 400, 401, 402, 403, 404,
-   405, 406, 407, 410, 411, 412, 413, 414, 415, 416, 417, 421, 422, 423, 424, 426, 428, 431 and 451
-   (`src/effects/drivers/http.ts`). A dispatch or lookup that has not answered within 30 seconds is
-   aborted and becomes `unknown`; that is the engine's default `timeout_ms`
-   (`src/effects/engine.ts`).
+4. The driver sends once. A 2xx confirms the effect. The HTTP driver treats the deterministic
+   refusals listed in [http.ts](../src/effects/drivers/http.ts) as final. A timeout, lost reply,
+   ambiguous status or thrown send triggers one read-only lookup if supported and still active.
+   A positive lookup confirms the effect under the current lease. A miss or lookup error leaves
+   the job on hold with the original error. This check never sends again. Each HTTP exchange
+   has its own timeout (30 seconds by default), so budget for both calls and, on replay, a
+   possible pre-send lookup.
 5. A recorded outcome never un-confirms an effect: on a row that is already `confirmed` or
    `abandoned`, `recordAttempt` counts the attempt and stores `last_error`, and leaves the state and
    the receipt alone.

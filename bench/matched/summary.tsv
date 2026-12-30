@@ -1,0 +1,17 @@
+adapter	phase	cell	tag	mode	injection	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bp	crash	bp-clean-dedupe	clean	dedupe	clean	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-after_claim-dedupe	after_claim	dedupe	after_claim	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-mid_work-dedupe	mid_work	dedupe	mid_work	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	-	-	PASS	60	60	0	0	60	1	-
+bp	crash	bp-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-lostack-dedupe	lostack	dedupe	lostack	-	-	PASS	60	60	0	0	60	8	-
+bp	crash	bp-clean-no-dedupe	clean	no-dedupe	clean	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	-	-	PASS	60	60	0	0	60	1	-
+bp	crash	bp-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	-	-	PASS	60	60	0	0	60	0	-
+bp	crash	bp-lostack-no-dedupe	lostack	no-dedupe	lostack	-	-	PASS	60	60	0	0	60	8	-
+bp	takeover	bp-takeover-after-no-dedupe	takeover-after	no-dedupe	hold-after	ok	yes	PASS	60	60	0	0	60	1	-
+bp	takeover	bp-takeover-after-dedupe	takeover-after	dedupe	hold-after	ok	yes	PASS	60	60	0	0	60	1	-
+bp	takeover	bp-takeover-before-no-dedupe	takeover-before	no-dedupe	hold-before	ok	yes	PASS	60	59	1	0	60	1	-
+bp	takeover	bp-takeover-before-dedupe	takeover-before	dedupe	hold-before	ok	yes	PASS	60	60	0	0	60	1	-

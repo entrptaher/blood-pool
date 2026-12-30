@@ -17,9 +17,57 @@ function setup(capabilities?: Receiver['capabilities']) {
   return { engine, store, receiver, effect };
 }
 
-test('lost acknowledgement holds once, then query confirms a single application without resending', async () => {
+test('a positive lookup resolves a lost reply within the sending attempt, with or without dedupe', async () => {
+  for (const dedupe of [false, true]) {
+    const { store, engine, receiver, effect } = setup({ dedupe, query: true });
+    receiver.dropAck = true;
+    const result = await engine.perform(await store.take(), req);
+    assert.deepEqual(result, { ok: true, value: { status: 'confirmed', receipt, attempts: 1 } });
+    assert.deepEqual(receiver.calls, ['send:1', 'query:1']);
+    assert.equal(receiver.applied.length, 1);
+    assert.deepEqual(store.calls, ['begin', 'record:accepted']);
+    assert.equal(effect()?.state, 'confirmed');
+    assert.equal(store.job.state, 'running');
+  }
+});
+
+test('a failed post-send lookup preserves the delivery error and never repeats the POST', async () => {
+  const { store, engine, receiver } = setup({ dedupe: true, query: true });
+  receiver.dropAck = true;
+  let lookups = 0;
+  receiver.query = async () => { lookups++; throw new Error('lookup unavailable'); };
+  const result = await engine.perform(await store.take(), req);
+  assert.ok(result.ok && result.value.status === 'unknown');
+  assert.equal(result.value.reason, 'lost acknowledgement');
+  assert.equal(lookups, 1);
+  assert.deepEqual(receiver.calls, ['send:1']);
+  assert.deepEqual(store.calls, ['begin', 'record:unknown', 'hold']);
+});
+
+test('a positive lookup after lease loss cannot commit a stale result', async () => {
   const { store, engine, receiver, effect } = setup();
   receiver.dropAck = true;
+  const query = receiver.query.bind(receiver);
+  receiver.query = async (...args) => {
+    store.expire();
+    await store.take('B');
+    return query(...args);
+  };
+  assert.deepEqual(await engine.perform(await store.take(), req), fenced);
+  assert.equal(effect()?.state, 'intent');
+  assert.equal(store.job.lease_owner, 'B');
+  assert.deepEqual(receiver.calls, ['send:1', 'query:1']);
+  assert.deepEqual(store.calls, ['begin', 'record:accepted']);
+});
+
+test('a lookup miss holds once, then a later lookup confirms without resending', async () => {
+  const { store, engine, receiver, effect } = setup();
+  receiver.dropAck = true;
+  const query = receiver.query.bind(receiver);
+  receiver.query = async (...args) => {
+    await query(...args);
+    return { found: false };
+  };
   const first = await engine.perform(await store.take(), req);
   assert.deepEqual(first, {
     ok: true,
@@ -34,13 +82,14 @@ test('lost acknowledgement holds once, then query confirms a single application 
   assert.equal(store.job.state, 'held');
   assert.equal(store.job.terminal_reason, 'lost acknowledgement');
   assert.equal(await store.claim('B', 10), null);
-  assert.deepEqual(receiver.calls, ['send:1']);
+  assert.deepEqual(receiver.calls, ['send:1', 'query:1']);
   assert.equal(receiver.applied.length, 1);
+  receiver.query = query;
 
   await store.resolveEffect(req.effect_key, { ...operator, decision: 'resend' });
   const second = await engine.perform(await store.take('B'), req);
   assert.deepEqual(second, { ok: true, value: { status: 'confirmed', receipt, attempts: 2 } });
-  assert.deepEqual(receiver.calls, ['send:1', 'query:2']);
+  assert.deepEqual(receiver.calls, ['send:1', 'query:1', 'query:2']);
   assert.deepEqual(receiver.applied, [{ key: req.effect_key, request: req.request, receipt }]);
   assert.deepEqual(store.calls, ['begin', 'record:unknown', 'hold', 'begin', 'record:accepted']);
   assert.equal(effect()?.state, 'confirmed');
@@ -135,7 +184,7 @@ test('confirmed replay returns the stored receipt and attempt count without cont
 });
 
 test('operator abandonment returns failed without a query or resend', async () => {
-  const { store, engine, receiver, effect } = setup();
+  const { store, engine, receiver, effect } = setup({ dedupe: false, query: false });
   receiver.dropAck = true;
   await engine.perform(await store.take(), req);
   await store.resolveEffect(req.effect_key, { ...operator, decision: 'abandon' });
@@ -229,6 +278,7 @@ test('send exception holds after one call with the configured context', async ()
   assert.ok(result.ok && result.value.status === 'unknown');
   assert.equal(result.value.reason, 'connection reset');
   assert.equal(sends, 1);
+  assert.deepEqual(receiver.calls, ['query:1']);
   assert.equal(store.job.state, 'held');
   assert.deepEqual(store.calls, ['begin', 'record:unknown', 'hold']);
 });
