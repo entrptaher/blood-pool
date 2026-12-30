@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
+  <a href="#nodejs-sdk">Node.js SDK</a> &nbsp;·&nbsp;
   <a href="#how-recovery-works">Recovery</a> &nbsp;·&nbsp;
   <a href="#choose-your-setup">Setup</a> &nbsp;·&nbsp;
   <a href="#benchmarks">Benchmarks</a> &nbsp;·&nbsp;
@@ -27,6 +28,40 @@ npm run try
 ```
 
 You should see `2 submissions → 1 job → 1 delivery`.
+
+## Node.js SDK
+
+Your app submits JSON. Deploy the worker on each Linux server that should process the queue. Workers share PostgreSQL and keep their own browser processes.
+
+**Producer** · [Your Node.js app](examples/node/producer.mjs)
+
+```js
+import { Queue } from 'blood-pool/producer';
+
+const queue = new Queue('browser');
+const job = await queue.add('title', { url: 'https://example.com/' });
+console.log(await job.waitUntilFinished());
+```
+
+**Worker** · [Run on each worker host](examples/node/worker.mjs)
+
+```js
+import { Worker } from 'blood-pool';
+
+const worker = new Worker('browser', async (job, ctx) => {
+  return ctx.step('read title', async () => {
+    const page = await ctx.browser.newPage();
+    await page.goto(job.data.url);
+    return { title: await page.title() };
+  });
+}, { concurrency: 2, browser: { allowHosts: ['example.com'] } });
+
+await worker.ready();
+```
+
+[Install and deploy](docs/node.md) · [Bundle a TypeScript handler](examples/node/title.ts) · [Use PGlite locally](examples/node/local.mjs)
+
+Try `npm run demo:browser` on a Linux sandbox host with Chromium. The Node handler runs in a sandbox. Chromium runs separately with its own sandbox. A replacement worker restores saved results and opens a fresh browser when needed.
 
 ## How recovery works
 

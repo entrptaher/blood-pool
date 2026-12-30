@@ -9,6 +9,8 @@ adapter author's side.
 
 **Olostep.** This opt-in mode uses a separate Linux guest for each reviewed offline command. It provides no host mounts, SDK sockets or network access. Its fixed guest configuration differs from cgroups. See [the offline contract](adapters.md#offline-vm-commands). Do not treat the upstream developer preview as a hostile-code service.
 
+**Node SDK.** Handler files and their import graph are trusted deployment inputs. The worker bundles them on the host, then executes the bundle in the adapter sandbox. Chromium runs separately on the host with its own native sandbox. Browser sessions are per attempt. The adapter cgroup does not account for Chromium. Apply separate limits and outbound network controls to browser worker hosts. See [browser boundaries](node.md#browser-boundaries).
+
 ## Who is trusted with what
 
 | Party | Trusted to |

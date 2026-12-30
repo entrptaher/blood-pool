@@ -113,6 +113,10 @@ export class ControlClient implements ControlApi {
     });
   }
 
+  browser(request: unknown): Promise<unknown> {
+    return this.request('browser', request);
+  }
+
   stepStart(req: { ordinal: number; name: string; input_version?: string }): Promise<StepRecord> {
     return this.request<StepRecord>('stepStart', req);
   }

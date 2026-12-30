@@ -113,6 +113,7 @@ export interface JobStore {
 
   getJob(jobId: string): Promise<JobRecord | null>;
   listJobs(filter?: JobFilter): Promise<JobRecord[]>;
+  listWorkers(queue?: string): Promise<import('./core/registry.js').WorkerInfo[]>;
   listSteps(jobId: string): Promise<StepRecord[]>;
   listEvents(jobId: string, limit?: number): Promise<JobEvent[]>;
 
@@ -262,7 +263,7 @@ export interface Sandbox {
  */
 export interface WireRequest {
   id: number;
-  method: 'stepStart' | 'stepComplete' | 'artifact' | 'effect' | 'progress' | 'log';
+  method: 'stepStart' | 'stepComplete' | 'artifact' | 'effect' | 'progress' | 'log' | 'browser';
   params: unknown;
 }
 

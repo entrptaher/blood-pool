@@ -272,9 +272,9 @@ test('migrating a legacy intent twice never invents permission to send', async (
   await effects.resolveEffect(mail.effect_key, { ...operator, decision: 'resend' });
   // Simulate the previous schema in this test file's private search_path.
   await core.sql('alter table bp_effects drop column resend_authorized');
-  await core.sql('delete from bp_schema_version where version = 2');
-  assert.equal(await migrate(core.pool), 2);
-  assert.equal(await migrate(core.pool), 2);
+  await core.sql('delete from bp_schema_version where version >= 2');
+  assert.equal(await migrate(core.pool), 3);
+  assert.equal(await migrate(core.pool), 3);
   const replay = value(await effects.beginEffect(await core.claim(), mail));
   assert.equal(replay.effect.attempts, 1);
   assert.equal(replay.resendAuthorized, undefined);

@@ -15,20 +15,43 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "local": "npm run build && node dist/cli.js local",
     "try": "npm run build && node examples/try.mjs",
+    "demo:browser": "npm run build && node examples/node/browser-demo.mjs",
     "demo": "npm run build && node examples/demo.mjs",
     "test": "npm run build && node --test \"dist/**/*.test.js\"",
     "migrate": "node dist/db/migrate.js",
     "worker": "node dist/cli.js worker",
     "api": "node dist/cli.js api",
-    "bench": "bash bench/run.sh"
+    "bench": "bash bench/run.sh",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
-    "pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "esbuild": "0.28.2",
+    "pg": "^8.23.1",
+    "playwright-core": "1.66.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/pg": "^8.11.10",
     "typescript": "^5.9.0"
-  }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
+    "./producer": {
+      "types": "./dist/node/queue.d.ts",
+      "import": "./dist/node/queue.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/__tests__",
+    "!dist/**/*.map",
+    "src/db/schema.sql",
+    "adapters",
+    "examples/local",
+    "examples/offline"
+  ]
 }

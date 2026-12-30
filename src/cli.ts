@@ -23,8 +23,9 @@ const USAGE = `usage:
   bp steps <job-id> | bp effects <job-id> | bp events <job-id>
   bp resolve <effect-key> --decision confirm|resend|abandon --reason <text> --operator <name> [--receipt <json|@file>]
   bp capabilities
+  bp workers [--queue name]
   bp local [--dir <data-directory>]
-  bp migrate | bp worker | bp api
+  bp migrate | bp worker | bp api [--node]
   --json on client commands and migrate prints machine-readable output`;
 
 function parseArgs(args: string[], valueFlags: string[], boolFlags: string[] = ['json']) {
@@ -362,11 +363,10 @@ async function worker(args: string[]): Promise<void> {
 }
 
 async function api(args: string[]): Promise<void> {
-  parseArgs(args, []);
+  const { flags } = parseArgs(args, [], ['node']);
   const cfg = readRuntimeEnv();
-  const manifests = loadManifests(cfg.adaptersDir);
-  // The API never dispatches effects, but it must not start against an incomplete driver map either.
-  buildDrivers(manifests);
+  // Node workers own their handler bundles and destination configurations.
+  if (!has(flags, 'node')) buildDrivers(loadManifests(cfg.adaptersDir));
   const pool = createPool();
   const store = createJobStore(pool);
   const effectStore = createEffectStore(pool);
@@ -395,6 +395,15 @@ async function main(): Promise<void> {
     case 'effects': return history('effects', rest);
     case 'events': return history('events', rest);
     case 'resolve': return resolve(rest);
+    case 'workers': {
+      const { flags } = parseArgs(rest, ['queue']);
+      const queue = flag(flags, 'queue');
+      const { json } = await apiFetch('GET', '/v1/workers' + (queue ? '?queue=' + encodeURIComponent(queue) : ''));
+      if (has(flags, 'json')) return jsonOut(json);
+      for (const w of json.workers) out(`${w.host}  ${w.id}  ${w.queues.join(',')}  ${w.active}/${w.concurrency}  ${w.draining ? 'draining' : 'online'}`);
+      if (!json.workers.length) out('No active workers');
+      return;
+    }
     case 'capabilities': return capabilities(rest);
     case 'migrate': return migrateCommand(rest);
     case 'local': return local(rest);

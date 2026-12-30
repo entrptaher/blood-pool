@@ -12,6 +12,11 @@ import { createWorker } from './worker.js';
 
 export interface RuntimeOptions {
   pool: Pool;
+  /** Keep a caller-managed pool open after this runtime shuts down. */
+  keepPoolOpen?: boolean;
+  requireFinalStep?: boolean;
+  /** Host capability, never taken from a job payload. One broker per attempt. */
+  browserFactory?: () => {request(value: unknown): Promise<unknown>; close(): Promise<void>};
   adaptersDir: string;
   olostepBinary?: string;
   workRoot: string;
@@ -31,7 +36,7 @@ export interface Runtime {
   /** Resolves after validation and probing, with the worker running in the background. */
   start(): Promise<void>;
   /** Stops the worker and closes the supplied pool. */
-  stop(): Promise<void>;
+  stop(options?: { drain?: boolean }): Promise<void>;
 }
 
 export function createRuntime(opts: RuntimeOptions): Runtime {

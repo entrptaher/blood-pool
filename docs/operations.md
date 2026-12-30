@@ -114,6 +114,8 @@ For the VM, use `--adapter size` instead. The byte count is 20 for the compact J
 
 ## Processes
 
+For the Node SDK, run [the producer and worker walkthrough](node.md). Inspect active workers with `bp workers [--queue name] [--json]`. Use `bp api --node` to serve Node SDK queues without requiring adapter manifests on the API host.
+
 ### `bp api` (`npm run api`)
 
 Serves the operator HTTP API on `BP_API_PORT` (default 8080) and nothing else. It creates a job
@@ -196,12 +198,12 @@ The client subcommands (`submit`, `status`, `list`, `steps`, `effects`, `events`
 ## Schema migration
 
 ```bash
-npm run migrate          # node dist/db/migrate.js  -> "schema version 2"
+npm run migrate          # node dist/db/migrate.js  -> "schema version 3"
 bp migrate               # same, through the CLI
-bp migrate --json        # {"schema_version": 2}
+bp migrate --json        # {"schema_version": 3}
 ```
 
-Drain and stop old workers before running the migration. Schema 2 adds `bp_effects.resend_authorized` with a default of false. Existing intent records do not inherit any permission from old attempt counts. Inspect unresolved effects after the upgrade. Start all workers on the new version together.
+Drain and stop old workers before running the migration. Schema 3 adds the worker registry and an index for active claims. Run the migration before starting the new workers. Schema 2 added `bp_effects.resend_authorized` with a default of false. Existing intent records do not inherit any permission from old attempt counts. Inspect unresolved effects after the upgrade. Start all workers on the new version together.
 
 `src/db/schema.sql` is idempotent and runs in one transaction. The version is stored in `bp_schema_version`. There is no down migration.
 
@@ -242,6 +244,7 @@ first.
 | `GET /v1/jobs` | Filter by `tenant`, `state` (repeatable), `adapter`, `limit`, `before`. |
 | `POST /v1/effects/:key/resolve` | Operator decision: `confirm`, `resend` or `abandon`. |
 | `GET /v1/capabilities` | Sandbox probe of this host. |
+| `GET /v1/workers?queue=browser` | Recently seen workers and their active claims. Omit the filter for all queues. |
 | `GET /v1/health` | `{ status, jobs_running, held_effects }`. |
 
 Request bodies over 1 MiB are answered `413`. The API has no authentication and no TLS: keep it on

@@ -1,6 +1,6 @@
 # Writing an adapter
 
-An adapter is a program that does the work of one job. The runtime starts it in a sandbox, hands it
+An adapter is a program that does the work of one job. The [Node SDK](node.md) builds one from a processor automatically. The runtime starts it in a sandbox, hands it
 the job on stdin and serves it a control socket. The adapter reports steps, asks for external effects
 and exits. It never sends an effect itself.
 
@@ -157,8 +157,8 @@ the work directory unless the runtime sets `outputFiles`.
 | `FencedOutError`, `ControlError`, `EgressError` | Typed errors; each has a `code`. |
 | `ControlClient`, `egressFetch` | The lower-level clients behind `bp`. |
 
-`bp` has the six control methods (`stepStart`, `stepComplete`, `effect`, `artifact`, `progress`,
-`log`), plus `fetch`, `close` and the boolean `fenced`.
+`bp` has the six standard control methods (`stepStart`, `stepComplete`, `effect`, `artifact`, `progress`,
+`log`), plus `fetch`, `close` and the boolean `fenced`. Browser-enabled SDK workers also expose a restricted `browser` command over this socket.
 
 ## Steps and resumption
 

@@ -288,8 +288,7 @@ repository; the commands it wraps are the ones above plus `bench/run.sh` and
 
 ## 13. Non-goals for this release
 
-A hosted control plane, a web UI, multi-node scheduling, non-Postgres storage, workflow fan-out, and
-scheduled (cron) submission. The runtime is a single Postgres plus worker processes.
+A hosted control plane, a web UI, automatic host placement, workflow fan-out and scheduled (cron) submission are outside this release. [Node workers](node.md) on different machines can compete for jobs through one PostgreSQL database. PGlite serves one owning process.
 
 ## 14. As-built package surface
 

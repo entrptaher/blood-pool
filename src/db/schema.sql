@@ -126,7 +126,18 @@ create table if not exists bp_limits (
 -- pending intents created by older operators require reconciliation on a lookup miss.
 alter table bp_effects add column if not exists resend_authorized boolean not null default false;
 
-insert into bp_schema_version (version) values (1), (2) on conflict do nothing;
+create table if not exists bp_workers (
+  worker_id text primary key,
+  host text not null,
+  queues text[] not null,
+  concurrency integer not null check (concurrency > 0),
+  draining boolean not null default false,
+  seen_at timestamptz not null default now()
+);
+
+create index if not exists bp_jobs_worker_idx on bp_jobs (lease_owner) where state = 'running';
+
+insert into bp_schema_version (version) values (1), (2), (3) on conflict do nothing;
 
 -- Reference claim statement. One statement, no lock held afterwards:
 --

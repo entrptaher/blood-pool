@@ -66,6 +66,9 @@ export function createApiServer({ store, effects, sandbox, port, host }: ApiServ
     if (method === 'GET' && path === '/v1/capabilities') {
       return send(res, 200, await sandbox.probe());
     }
+    if (method === 'GET' && path === '/v1/workers') {
+      return send(res, 200, { workers: await store.listWorkers(url.searchParams.get('queue') ?? undefined) });
+    }
     if (path === '/v1/jobs') {
       if (method === 'POST') return submit(req, res);
       if (method === 'GET') return list(url, res);

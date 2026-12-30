@@ -195,6 +195,8 @@ export interface AdapterInvocation {
  * `{ ok: false, error: { code: "fenced_out" } }` and must stop.
  */
 export interface ControlApi {
+  /** Available only to attempts on an explicitly browser-enabled Node worker. */
+  browser?(request: unknown): Promise<unknown>;
   /** Declare a step and mark it running. Idempotent for the same (job, ordinal, name). */
   stepStart(req: { ordinal: number; name: string; input_version?: string }): Promise<StepRecord>;
   /** Persist a validated step result. Written in the same transaction as the state change. */

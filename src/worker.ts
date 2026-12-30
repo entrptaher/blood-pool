@@ -10,6 +10,7 @@ import type {
 import type { ControlServer } from './control/server.js';
 import type { CandidateAdmission } from './core/admission.js';
 import { StoreError } from './core/errors.js';
+import { registerWorker } from './core/registry.js';
 import { sweep } from './core/sweeper.js';
 import { closePool } from './db/pool.js';
 import type { Runtime, RuntimeOptions } from './index.js';
@@ -87,6 +88,8 @@ export function createWorker(opts: WorkerOptions): Pick<Runtime, 'start' | 'stop
   const { signal } = shutdown;
   setMaxListeners(concurrency + 2, signal); // adapters, idle poll and sweep timer
   const backoff = new Map<string, { ms: number; until: number }>();
+  let registration: Awaited<ReturnType<typeof registerWorker>> | undefined;
+  let draining = false;
   const running = new Set<Promise<void>>();
   const pause = (ms: number) => delay(ms, undefined, { signal }).catch(() => {});
 
@@ -109,7 +112,7 @@ export function createWorker(opts: WorkerOptions): Pick<Runtime, 'start' | 'stop
 
   async function schedule(manifests: Map<string, AdapterManifest>, caps: SandboxCapabilities) {
     const names = [...manifests.keys()];
-    while (!signal.aborted) {
+    while (!signal.aborted && !draining) {
       if (running.size >= concurrency) {
         await Promise.race(running);
         continue;
@@ -124,7 +127,7 @@ export function createWorker(opts: WorkerOptions): Pick<Runtime, 'start' | 'stop
           continue;
         }
         const manifest = manifests.get(claim.job.adapter)!;
-        if (signal.aborted) {
+        if (signal.aborted || draining) {
           await store.release(claim, 'worker shutdown');
           break;
         }
@@ -134,6 +137,10 @@ export function createWorker(opts: WorkerOptions): Pick<Runtime, 'start' | 'stop
         } catch (error) {
           await store.release(claim, 'admission measurement failed');
           throw error;
+        }
+        if (signal.aborted || draining) {
+          await store.release(claim, 'worker shutdown');
+          break;
         }
         if (!decision.admit) {
           await decline(claim, decision);
@@ -173,19 +180,33 @@ export function createWorker(opts: WorkerOptions): Pick<Runtime, 'start' | 'stop
     await mkdir(opts.workRoot, { recursive: true, mode: 0o700 });
     const caps = await sandbox.probe();
     console.info('sandbox capabilities', JSON.stringify(caps));
-    if (!signal.aborted) loops = [schedule(manifests, caps), sweepLoop()];
+    if (!signal.aborted) {
+      registration = await registerWorker(pool, workerId, [...manifests.keys()], concurrency);
+      loops = [schedule(manifests, caps), sweepLoop()];
+    }
   }
 
-  async function stop() {
-    shutdown.abort();
+  async function stop({ drain = false } = {}) {
+    draining = true;
+    if (!drain) shutdown.abort();
     await starting?.catch(() => {}); // start() reports its own validation/probe errors.
-    await Promise.all(loops);
-    await closePool(pool);
+    try {
+      if (drain && registration) {
+        await registration.drain().catch(err => console.error('worker drain heartbeat failed', err));
+        await loops[0]; // Finish in-flight attempts with lease renewals still running.
+        shutdown.abort();
+      }
+      await Promise.all(loops);
+    } finally {
+      shutdown.abort();
+      try { await registration?.remove(); }
+      finally { if (!opts.keepPoolOpen) await closePool(pool); }
+    }
   }
 
   return {
     start: () => signal.aborted ? Promise.reject(new Error('worker stopped')) : starting ??= start(),
-    stop: () => stopping ??= stop(),
+    stop: options => stopping ??= stop(options),
   };
 }
 
@@ -210,6 +231,13 @@ async function runAttempt(
   let server: ControlServer | undefined;
   let killTimer: NodeJS.Timeout | undefined;
   let renewing: Promise<void> | undefined;
+  let browser: ReturnType<NonNullable<RuntimeOptions['browserFactory']>> | undefined;
+  let browserBusy = false;
+  let browserClosed = false;
+  function closeBrowser() {
+    browserClosed = true;
+    return browser?.close().catch(err => console.error('browser cleanup failed', err));
+  }
 
   function stopAdapter() {
     if (!handle || killTimer) return;
@@ -222,6 +250,7 @@ async function runAttempt(
   function lostClaim() {
     if (!owned) return;
     owned = false;
+    void closeBrowser();
     clearInterval(heartbeat);
     clearTimeout(killTimer);
     // Reject every further RPC immediately. Give the socket a chance to deliver the fatal
@@ -259,6 +288,25 @@ async function runAttempt(
     artifact: req => write(() => store.recordArtifact(claim, req)),
     progress: req => event('progress', req),
     log: req => event('log', req),
+    async browser(req) {
+      if (!opts.browserFactory || browserClosed || signal.aborted) {
+        throw new StoreError('bad_request', 'browser access disabled');
+      }
+      if (browserBusy) throw new StoreError('bad_request', 'await the previous browser operation');
+      browserBusy = true;
+      try {
+        // Validate the live claim on the database clock before each host operation.
+        // Do not record page content, URLs or arguments in the event log.
+        await event('browser_request', {});
+        if (!owned || browserClosed || signal.aborted) fenced();
+        browser ??= opts.browserFactory();
+        const result = await browser.request(req);
+        if (!owned || browserClosed || signal.aborted) fenced();
+        return result;
+      } finally {
+        browserBusy = false;
+      }
+    },
     async effect(req) {
       if (!Object.hasOwn(manifest.destinations, req.destination)) {
         throw new StoreError('bad_request', 'destination is not declared by this adapter');
@@ -336,6 +384,7 @@ async function runAttempt(
     handle = undefined;
     clearTimeout(killTimer);
     await server?.close();
+    await closeBrowser();
     // Closing a socket does not cancel an already-dispatched effect. Account for its
     // result (possibly a hold) before deciding the job's outcome or closing the pool.
     await Promise.allSettled(pending);
@@ -358,5 +407,9 @@ async function runAttempt(
     return false;
   }
   const last = (await completedSteps()).at(-1);
+  if (opts.requireFinalStep && last?.name !== '$result') {
+    await store.fail(claim, 'processor exited without a result checkpoint', { retry: attempt < job.max_attempts });
+    return false;
+  }
   return (await store.complete(claim, last?.output ?? null)).ok;
 }

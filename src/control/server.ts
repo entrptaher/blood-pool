@@ -16,7 +16,7 @@ import { StringDecoder } from 'node:string_decoder';
 import type { ControlApi } from '../contract.js';
 import type { WireErrorCode, WireResponse } from '../ports.js';
 
-const METHODS = ['stepStart', 'stepComplete', 'artifact', 'effect', 'progress', 'log'] as const;
+const METHODS = ['stepStart', 'stepComplete', 'artifact', 'effect', 'progress', 'log', 'browser'] as const;
 type Method = (typeof METHODS)[number];
 
 const ERROR_CODES: readonly WireErrorCode[] = ['fenced_out', 'bad_request', 'not_found', 'unavailable', 'internal'];
@@ -48,6 +48,7 @@ function isOrdinal(v: unknown): v is number {
 function validateParams(method: Method, params: unknown): string | null {
   if (!isRecord(params)) return 'params must be an object';
   switch (method) {
+    case 'browser': return null;
     case 'stepStart':
       if (!isOrdinal(params.ordinal)) return 'stepStart requires integer ordinal >= 0';
       if (!isNonEmptyString(params.name)) return 'stepStart requires a non-empty name';
@@ -141,6 +142,10 @@ export function startControlServer(api: ControlApi, socketPath: string): Promise
       }
       try {
         const fn = (api as unknown as Record<Method, (p: unknown) => Promise<unknown>>)[method as Method];
+        if (!fn) {
+          send({ id, ok: false, error: { code: 'bad_request', message: 'browser access disabled' } });
+          return;
+        }
         const result = await fn.call(api, parsed.params);
         send({ id, ok: true, result: result ?? null });
       } catch (err) {

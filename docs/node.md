@@ -1,0 +1,116 @@
+# Node.js producers and workers
+
+A **producer** is your application. It sends a job name and JSON to a queue. A **worker** subscribes to that queue and runs a processor you deploy on its host. The API never accepts JavaScript source. The same producer can have many workers.
+
+## Run one job
+
+From the private repository, use Node.js 22.6+ and run `npm ci`. Choose one example.
+
+| Command | What runs | Requirements |
+| --- | --- | --- |
+| `npm run try` | A lost webhook reply, recovered in process | Node.js |
+| `npm run build && node examples/node/local.mjs` | A [sandboxed sum](../examples/node/local.mjs) with PGlite | [Linux worker host](operations.md#linux-sandbox) |
+| `npm run demo:browser` | [Read an offline HTML title](../examples/node/browser-demo.mjs) with real Chromium and PGlite | Linux worker host and Chromium |
+
+Set `CHROMIUM_PATH` for the examples if your executable is elsewhere than `/usr/bin/chromium`. Run as a regular user. A failed isolation probe stops the SDK worker before it claims anything.
+
+## Install in your own app
+
+From the Blood Pool checkout, run `npm ci && npm pack`. This builds the ESM package including the CLI, schema and TypeScript declarations. Install the resulting archive in each Node project with `npm install /path/to/blood-pool-0.1.0.tgz`. The repository is private. No public npm release is required.
+
+## Run across servers
+
+Use one private PostgreSQL 14+ database. Configure `DATABASE_URL` on the API host and each worker host. The HTTP producer only needs the API address. Run these commands from the built checkout, or substitute `npx --no-install bp` for `node dist/cli.js` in an app that installed the tarball.
+
+### App server
+
+Apply the migration once before starting services. For an upgrade, follow [the migration instructions](operations.md#schema-migration). Start the API alongside your Node application.
+
+```sh
+node dist/cli.js migrate
+node dist/cli.js api --node
+```
+
+The API binds to loopback by default. The `--node` flag skips loading the legacy manifest directory on the API host. Workers hold the bundles and destination configuration. Keep the API private. For remote clients put it behind authentication, authorization and TLS. It includes operator controls and does not authenticate callers.
+
+### Worker hosts A and B
+
+Deploy the **same** [worker.mjs](../examples/node/worker.mjs) and [title.ts](../examples/node/title.ts) to both Linux hosts. Run the command below once on each, under your usual service manager. The TypeScript handler is bundled at worker startup. It needs no runtime TypeScript loader.
+
+```sh
+node examples/node/worker.mjs
+```
+
+These workers use the `browser` queue, two slots per process and an exact allowlist for `example.com`. Each job gets a new Node sandbox. When it requests a page, that worker launches Chromium with its native sandbox enabled and a fresh context. No remote debugging port is exposed.
+
+### Submit from Node
+
+Run [producer.mjs](../examples/node/producer.mjs) on the app server, or use the code below in your app.
+
+```sh
+node dist/cli.js workers --queue browser
+node examples/node/producer.mjs request-42
+```
+
+```js
+import { Queue } from 'blood-pool/producer';
+
+const queue = new Queue('browser');
+const job = await queue.add('title', { url: 'https://example.com/' }, {
+  idempotencyKey: 'request-42', maxAttempts: 3
+});
+console.log(job.id);
+console.log(await job.waitUntilFinished()); // { title: 'Example Domain' }
+```
+
+Supply a stable request ID for retries of the same submission and a new one for new work. If your HTTP request should return immediately, save `job.id` and check `await queue.getJob(id)` later. A timeout only cancels your wait. Jobs may continue to run.
+
+## Write a processor
+
+For small functions, inline the processor. It runs in a separate process, so variables captured from your application are unavailable. Put imported dependencies in a module with a default export, as in the [TypeScript example](../examples/node/title.ts).
+
+```js
+import { Worker } from 'blood-pool';
+
+const worker = new Worker('browser', async (job, ctx) => {
+  return ctx.step('read title', async () => {
+    const page = await ctx.browser.newPage();
+    try {
+      await page.goto(job.data.url);
+      return { title: await page.title() };
+    } finally {
+      await page.close();
+    }
+  });
+}, {
+  concurrency: 2, memory: '256MB', timeoutMs: 60000,
+  browser: { allowHosts: ['example.com'] }
+});
+await worker.ready();
+process.once('SIGTERM', () => worker.close());
+```
+
+- **Deployment.** Use only operator-controlled source and dependencies. esbuild follows static JS, TS, npm and JSON imports. Imported files, including secrets, can end up inside the bundle. Native add-ons, runtime asset files and computed imports need separate packaging. The queue carries data, never worker code. For incompatible deployments use a new queue name and drain the old one.
+- **Scheduling.** Each worker claims jobs for its queue from PostgreSQL. `job.name` selects a task inside the processor. There is no host affinity or automatic provisioning. `queue.workers()` and `GET /v1/workers?queue=browser` show host, ID, activity and capacity. Heartbeats run every four seconds. Workers unseen for 15 seconds disappear from the list. Job ownership follows the database lease, independently of the list.
+- **Lifecycle.** Await `worker.ready()` for startup errors. `await worker.close()` stops new claims and drains active work. `close({force:true})` requests immediate shutdown and releases interrupted claims. Set `workRoot` to retain attempt logs on the worker. A killed worker can leave temporary files. Use your host’s temporary-file cleanup policy.
+- **Resources.** The default is one slot, a 30-second lease, a 60-second adapter timeout, 256 MiB and 32 processes. Set `concurrency`, `leaseSeconds`, `timeoutMs`, `memory` (bytes or e.g. `'512MB'`), `cpuMs` and `pids` on the worker. Give heartbeats ample time for database round trips. `sandbox` and `durable` are always on.
+- **Connections.** Queue defaults to `BP_API_URL` or loopback port 8080. Use `{apiUrl, headers}` for a private gateway. Alternatively pass a migrated `{pool}` to either class. The caller closes a supplied pool. Use a single shared pool in one process for PGlite. For separate processes use PostgreSQL.
+- **Results.** A handler receives `{id, name, data, attempt}` and returns JSON. `job.waitUntilFinished({timeoutMs, pollIntervalMs, signal})` polls for 60 seconds by default. It throws `JobStateError` for failed, cancelled or held jobs. Inspect `job.getRecord()` or `job.getState()`. A held job requires [operator review](operations.md#the-held-state).
+
+## What survives a crash?
+
+Await each `ctx.step(name, fn)` sequentially and keep names and order stable. On retry the processor starts again. Completed callbacks return their saved JSON and the final result is also checkpointed. An interrupted step may run again. Code outside checkpoints runs on replay. Keep browser interactions that depend on one live page together in one step. Save plain data, never a page or a browser handle.
+
+For a write, configure a destination driver on the worker, for example `drivers: new Map([['mail', createHttpDriver({id:'mail', url, queryUrl})]])`. Import `createHttpDriver` from `blood-pool`. Call `await ctx.effect('mail', request, 'send-report')` as its own checkpoint outside any step. This uses the [receipt and hold protocol](adapters.md#when-the-runtime-resends). A browser click or an arbitrary network call cannot inherit those guarantees.
+
+## Browser boundaries
+
+Browser access is opt-in. Without `browser`, page requests are rejected. With `browser: {}`, use `page.setContent(html)` for offline static HTML with JavaScript disabled. With `allowHosts`, use `page.goto(url)`. The worker proxies HTTPS GETs to exact public hostnames on port 443, including page resources. Redirects, cookie forwarding, arbitrary JavaScript evaluation, browser automation of writes and WebSockets are outside this interface. Await each browser command in order. Use `title()`, `textContent(css)` and `close()`. The default is four total pages per attempt and a 15-second browser operation timeout.
+
+The adapter has a separate HTTP allowlist for `ctx.fetch` via the `egress` worker option. Chromium is a **separate host-side process** outside the adapter’s bubblewrap sandbox and resource limits. Give browser workers their own OS resource and network controls. Do not mix mutually hostile tenants. See [security limits](security.md).
+
+## Verification
+
+The Linux suite includes a [worker handoff test](../src/node/__tests__/worker.test.ts). To include Chromium tests, set `BP_TEST_CHROMIUM=/usr/bin/chromium` and optionally `BP_TEST_BROWSER_HTTPS=https://example.com/` before `npm test`. Use a disposable PostgreSQL database. The live check needs outbound HTTPS.
+
+On December 30, 2026, the installed Node SDK also ran on two separate Linux VMs with Node 22.23.5, Chromium 154 and a shared PostgreSQL 17 database. After the first worker saved a page title, we killed it. A replacement on the other VM reused that title and read a second fixture in a fresh browser. PostgreSQL recorded an expired lease and a completed second attempt. The replacement used a 60-second lease over a high-latency private connection. An earlier trial with an eight-second lease required four attempts, including a final acknowledgement of the saved result. These were functional tests with offline fixtures. A separate two-worker test on one VM used the live HTTPS example.

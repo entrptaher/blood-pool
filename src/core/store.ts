@@ -5,6 +5,7 @@
  * begin/commit pair driven from this process. A worker frozen at any point therefore leaves no open
  * transaction behind, and no lock that could block a takeover (invariant 3).
  */
+import { listWorkers } from './registry.js';
 import { randomUUID } from 'node:crypto';
 import type { Claim, EffectState, FencedResult, JobRecord, JobState } from '../contract.js';
 import { query, withTransaction, type Pool } from '../db/pool.js';
@@ -440,6 +441,8 @@ export function createJobStore(pool: Pool): BatchJobStore {
     },
 
     /** Newest first; 100 jobs unless `limit` says otherwise. */
+    listWorkers: queue => listWorkers(pool, queue),
+
     async listJobs(filter = {}) {
       const { rows } = await query<JobRow>(
         pool,

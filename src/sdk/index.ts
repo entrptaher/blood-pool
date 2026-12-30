@@ -74,6 +74,7 @@ export function readInvocation(input: NodeJS.ReadableStream = process.stdin): Pr
 }
 
 export interface Bp extends ControlApi {
+  browser(request: unknown): Promise<unknown>;
   fetch(url: string, init?: EgressRequestInit): Promise<EgressResponse>;
   readonly fenced: boolean;
   close(): Promise<void>;
@@ -88,6 +89,7 @@ export async function connect(invocation: AdapterInvocation, opts: { egressSocke
     get fenced() {
       return client.fenced;
     },
+    browser: request => client.browser(request),
     stepStart: (req: { ordinal: number; name: string; input_version?: string }): Promise<StepRecord> => client.stepStart(req),
     stepComplete: (req: { ordinal: number; output: unknown }): Promise<StepRecord> => client.stepComplete(req),
     artifact: (req: { uri: string; digest?: string; bytes?: number; step_ordinal?: number }) => client.artifact(req),
