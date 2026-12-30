@@ -15,6 +15,8 @@ adapter author's side.
 
 **Live Chromium sessions.** The optional [browser host](node.md#live-chromium-handoff) owns the browser beyond an attempt. The private socket and the host's loopback debugging endpoint are privileged. Use a dedicated trusted service account and a secure private tunnel. The database authorizes controller leases, not individual browser actions. Closing a connection cannot undo an already issued action or stop page timers. Isolate browser hosts from sensitive infrastructure and protect temporary browser profiles.
 
+**Checkpoint failover.** Only opt in for replay-safe jobs. A fresh host can receive the next generation before the old machine is known to be powered off. Database fencing protects job state only. Application checkpoints are visible to database and operator API users. Keep credentials and session cookies out of job data and step outputs. For VM recovery fence the source independently before resuming a replica, and protect RAM copies as secrets.
+
 ## Who is trusted with what
 
 | Party | Trusted to |

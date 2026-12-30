@@ -10,6 +10,7 @@ From the private repository, use Node.js 22.6+ and run `npm ci`. Choose one exam
 | --- | --- | --- |
 | `npm run try` | A lost webhook reply, recovered in process | Node.js |
 | `npm run build && node examples/node/local.mjs` | A [sandboxed sum](../examples/node/local.mjs) with PGlite | [Linux worker host](operations.md#linux-sandbox) |
+| `npm run demo:failover` | [Recover a saved draft after losing the primary browser](../examples/node/failover.mjs) | Linux worker host and Chromium |
 | `npm run demo:playwright` | [Fill a form, click Save and take a screenshot](../examples/node/playwright.mjs) | Linux worker host and Chromium |
 | `npm run demo:browser` | [Read an offline HTML title](../examples/node/browser-demo.mjs) with real Chromium and PGlite | Linux worker host and Chromium |
 
@@ -195,6 +196,59 @@ await worker.ready();
 - **Recovery.** The host checks queue, owner, generation and remaining database lease before attachment. A newer generation disconnects the old controller. A watchdog rechecks ownership and expires the connection if renewal stops. A page may still run scripts while detached. Already issued requests may complete. Replay is explicit because an unfinished action can repeat. Use only repeatable work or destination-level idempotency.
 - **Lifetime.** `maxSessions` defaults to 4 and `idleTimeoutMs` to 120000. Set the latter above your lease and expected reconnect delay. Size the host for all attached and idle sessions. Terminal jobs and expired idle sessions are cleaned up. Preserve `bp_events` while jobs are live. If the host dies or the session expires, a worker cannot recreate the original page and the job can exhaust its attempts. No automatic fallback to a new tab.
 - **Scope.** This mode uses [Playwright's Chromium CDP connection](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp), which has lower fidelity than its native protocol. Firefox and WebKit still use fresh per-attempt browsers. Moving the running browser host itself requires infrastructure support such as [VM live migration](../bench/handoff/README.md).
+
+## Browser host failover
+
+Use this mode for **replay-safe jobs** when a new browser can rebuild the application from saved data. Keep the original `sessionSocket` configuration for work that requires the exact live tab. It still fails closed if that browser disappears.
+
+```sh
+npm run demo:failover
+```
+
+The [local demo](../examples/node/failover.mjs) starts two browser services, checkpoints a draft in PGlite and closes the primary. The [integration test](../src/node/__tests__/failover.test.ts) kills a separate host process without cleanup. The [two-server trial](../bench/handoff/README.md#sudden-browser-host-failure) kills the browser service and Chromium together.
+
+### Configure both ends
+
+1. Use a separate PostgreSQL service that survives either browser host. Deploy two or more Chromium hosts on separate machines. On each, run `await startBrowserHost({ pool, queue: 'drafts', socketPath, recovery: 'checkpoint' })` with its own private socket.
+2. On each worker, [forward the private sockets](#separate-servers) from the hosts to distinct local paths. Use the same ordered list for this queue on every worker. Do not mix strict and checkpoint policies or run older workers on that queue.
+3. Submit jobs with at least two attempts. A failure consumes retry budget. Allow enough time for a replacement browser to start and for the application to reconnect.
+
+```js
+import { Worker } from 'blood-pool';
+
+const worker = new Worker('drafts', async (job, ctx) => {
+  const page = ctx.browser.contexts()[0].pages()[0];
+  const draft = await ctx.step('read draft', async () => {
+    await page.goto('https://app.example.org/draft');
+    return { title: await page.getByLabel('Title').inputValue() };
+  });
+
+  // This runs again on retry. Rebuild only missing, safe application state.
+  if (page.url() === 'about:blank') {
+    await page.goto('https://app.example.org/draft');
+    await page.getByLabel('Title').fill(draft.title);
+  }
+  return { title: await page.getByLabel('Title').inputValue(), session: ctx.browserSession };
+}, {
+  browser: {
+    mode: 'playwright', trusted: true, allowReplay: true,
+    sessionSockets: ['/run/private/primary.sock', '/run/private/standby.sock'],
+  },
+});
+await worker.ready();
+```
+
+**What happens on retry** · A worker checks for a surviving tab on every configured host before requesting a new one. If none answers, it tries hosts in order. PostgreSQL serializes the binding on the job row and rejects another grant for the same or an older generation. Each grant adds a `live_browser` event. Preserve the event history until the job ends.
+
+| `ctx.browserSession` | Meaning |
+| --- | --- |
+| `created` | First browser binding for this job. |
+| `resumed` | Reconnected to the same Chromium process. Check the page before acting. |
+| `recovered` | A new browser replaced a missing one. Your handler restores the application from completed steps. |
+
+A browser disconnect normally fails the pending Playwright call. Let that failure propagate so the worker can retry. Local code that never contacts the browser again may continue. This is job recovery, not a transparent retry of individual browser methods. No cookies, credentials, JavaScript heap or form fields are automatically copied. Save only the minimum JSON required. Treat step outputs as database records visible to operators. Reauthenticate through trusted application mechanisms.
+
+**Partitions and writes** · An unreachable host may still be running. Losing a lease prevents it from committing Blood Pool results, but cannot undo a submitted form or prevent a detached page from issuing requests. Use this mode only for safe replays. For irreversible actions use destination-side idempotency, the [receipt protocol](adapters.md#when-the-runtime-resends), or operator reconciliation. Keep this feature off when these guarantees are unavailable.
 
 ## Browser boundaries
 

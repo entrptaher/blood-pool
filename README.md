@@ -78,6 +78,8 @@ Set `browser: { mode: 'playwright', trusted: true }` on a dedicated worker. Its 
 
 Run `npm run demo:handoff` on a Linux sandbox host with Chromium. [The demo](examples/node/live.mjs) types an unsaved draft, interrupts the processor and reattaches on the next attempt. The tab and its JavaScript stay alive on an independent browser host.
 
+**If the browser host itself dies**, opt into [checkpoint failover](docs/node.md#browser-host-failover). Run `npm run demo:failover` to see a fresh Chromium instance recover a saved form draft. Only the data your handler saved survives.
+
 [Deploy the browser host](docs/node.md#live-chromium-handoff) · [Two-server test and VM migration experiment](bench/handoff/README.md)
 
 ## How recovery works

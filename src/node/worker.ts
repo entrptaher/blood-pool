@@ -93,7 +93,7 @@ export class Worker<Data = any, Result = unknown> {
       const browser = options.browser;
       const native = browser?.mode === 'playwright' ? browser : undefined;
       const engine = native ? native.engine ?? 'chromium' : undefined;
-      const sessionSocket = native?.sessionSocket;
+      const sessionSocket = native?.sessionSockets ? [...native.sessionSockets] : native?.sessionSocket;
       const bundle = await pack(this.name, handler, dir, engine, !!sessionSocket);
       const manifest: AdapterManifest = {
         name: this.name, version: '1', trust: 'untrusted', command: ['node', bundle],

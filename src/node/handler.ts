@@ -18,6 +18,8 @@ export interface Context<B = ReturnType<typeof createBrowserClient>> {
   effect<Receipt = unknown>(destination: string, request: unknown, name?: string): Promise<Receipt>;
   fetch: Bp['fetch'];
   browser: B;
+  /** Set for checkpoint failover workers. A recovered page has a new JS runtime. */
+  browserSession?: 'created' | 'resumed' | 'recovered';
 }
 
 export type Processor<Data = any, Result = unknown, B = ReturnType<typeof createBrowserClient>> =
@@ -102,7 +104,14 @@ export async function runHandler(
   try {
     if (engine) {
       const pw = await import('playwright-core');
-      const endpoint = await bp.browser({ op: 'connect' });
+      const connection = await bp.browser({ op: 'connect' });
+      let endpoint = connection;
+      if (live && connection && typeof connection === 'object' && 'endpoint' in connection && 'state' in connection) {
+        endpoint = connection.endpoint;
+        const state = connection.state;
+        if (state !== 'created' && state !== 'resumed' && state !== 'recovered') throw new Error('Invalid session state');
+        ctx.browserSession = state;
+      }
       if (typeof endpoint !== 'string') throw new Error('Missing Playwright socket');
       browser = live
         ? await pw.chromium.connectOverCDP(endpoint, { timeout: 30000, noDefaults: true })

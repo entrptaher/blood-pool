@@ -17,6 +17,8 @@ export interface PlaywrightOptions {
   allowReplay?: boolean;
   /** Reattach to the original Chromium process via the browser host's private Unix socket. */
   sessionSocket?: string;
+  /** Ordered private hosts. Replacement creates a fresh page; the handler must restore saved data. */
+  sessionSockets?: readonly string[];
   launchOptions?: Omit<ServerOptions, 'host' | 'port' | 'wsPath' | 'allowedHosts' | 'env' |
     'executablePath' | 'chromiumSandbox' | 'handleSIGINT' | 'handleSIGTERM' | 'handleSIGHUP'>;
 }
@@ -24,8 +26,15 @@ export interface PlaywrightOptions {
 export function validatePlaywright(options: PlaywrightOptions) {
   if (options.trusted !== true) throw new Error('Playwright requires explicit trusted: true');
   if (!['chromium', 'firefox', 'webkit'].includes(options.engine ?? 'chromium')) throw new Error('Invalid Playwright engine');
-  if (options.sessionSocket !== undefined) {
-    if (!isAbsolute(options.sessionSocket) || (options.engine && options.engine !== 'chromium') ||
+  if (options.sessionSockets !== undefined) {
+    const paths = options.sessionSockets;
+    if (options.sessionSocket !== undefined || !Array.isArray(paths) || paths.length < 2 ||
+        new Set(paths).size !== paths.length || paths.some(path => typeof path !== 'string' || !isAbsolute(path))) {
+      throw new Error('Use sessionSocket or at least two distinct absolute sessionSockets');
+    }
+  }
+  if (options.sessionSocket !== undefined || options.sessionSockets !== undefined) {
+    if ((options.sessionSocket !== undefined && !isAbsolute(options.sessionSocket)) || (options.engine && options.engine !== 'chromium') ||
         options.executablePath || options.launchOptions || options.allowReplay !== true) {
       throw new Error('Live sessions require an absolute sessionSocket, Chromium, allowReplay: true and host-owned launch settings');
     }

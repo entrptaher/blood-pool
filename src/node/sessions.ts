@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { chmod, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { connect, createServer, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { BrowserContext } from 'playwright-core';
 import type { Claim } from '../contract.js';
@@ -16,9 +17,12 @@ export interface BrowserHostOptions {
   executablePath?: string;
   idleTimeoutMs?: number;
   maxSessions?: number;
+  /** Both host and worker must opt in before a fresh session can replace a lost browser. */
+  recovery?: 'checkpoint';
 }
 
-type Ticket = { id: string; owner: string; generation: number };
+type Ticket = { id: string; owner: string; generation: number; action?: 'resume' | 'recover' };
+type Binding = { identity: string; generation?: number; checkpoint?: boolean };
 type Session = {
   identity: string;
   root: string;
@@ -65,7 +69,7 @@ function pair(a: Socket, b: Socket) {
   a.pipe(b).pipe(a);
 }
 
-export function createSessionBroker(socketPath: string, workDir: string, claim: Claim) {
+export function createSessionBroker(socketPath: string | readonly string[], workDir: string, claim: Claim) {
   let host: Socket | undefined;
   let client: Socket | undefined;
   let closed = false;
@@ -77,19 +81,34 @@ export function createSessionBroker(socketPath: string, workDir: string, claim: 
   return {
     async request(req: unknown) {
       if (closed || host || (req as {op?: string} | null)?.op !== 'connect') throw new Error('Expected one live connection');
-      host = connect(socketPath);
-      host.on('error', () => host?.destroy());
-      host.setTimeout(30000, () => host?.destroy());
-      const ticket: Ticket = { id: claim.job.job_id, owner: claim.worker_id, generation: claim.generation };
-      host.write(JSON.stringify(ticket) + '\n');
-      const path = await line(host);
-      host.setTimeout(0);
-      if (closed || !/^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(path)) {
-        throw new Error('Live browser unavailable or lease rejected');
+      const single = typeof socketPath === 'string';
+      const paths = single ? [socketPath] : socketPath;
+      // Always try to keep the live tab first, including on a standby that
+      // recovered an earlier attempt. Only the second pass may allocate.
+      const passes: Ticket['action'][] = single ? [undefined] : claim.generation > 1
+        ? ['resume', 'recover'] : ['recover'];
+      for (const action of passes) {
+        for (const path of paths) {
+          if (closed) throw new Error('Browser session closed');
+          const candidate = host = connect(path);
+          candidate.on('error', () => candidate.destroy());
+          candidate.setTimeout(action === 'resume' ? 5000 : 30000, () => candidate.destroy());
+          const ticket: Ticket = { id: claim.job.job_id, owner: claim.worker_id, generation: claim.generation, action };
+          candidate.write(JSON.stringify(ticket) + '\n');
+          const response = await line(candidate).catch(() => '');
+          candidate.setTimeout(0);
+          const [endpoint, state] = response.split(' ');
+          if (!closed && endpoint && /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(endpoint) &&
+              (single ? !state : ['created', 'resumed', 'recovered'].includes(state ?? ''))) {
+            server.listen(join(workDir, 'live.sock'));
+            await once(server, 'listening');
+            const url = 'ws+unix:///work/live.sock:' + endpoint;
+            return single ? url : { endpoint: url, state };
+          }
+          candidate.destroy();
+        }
       }
-      server.listen(join(workDir, 'live.sock'));
-      await once(server, 'listening');
-      return 'ws+unix:///work/live.sock:' + path;
+      throw new Error('Live browser unavailable or lease rejected');
     },
     async close() {
       closed = true;
@@ -102,7 +121,10 @@ export function createSessionBroker(socketPath: string, workDir: string, claim: 
 
 async function launch(executablePath: string): Promise<Session> {
   const { chromium } = await import('playwright-core');
-  const root = await mkdtemp('/tmp/bp-live-');
+  // Chromium appends a profile-specific SingletonSocket under TMPDIR.
+  // Keep the final Unix socket path within Linux's 108-byte address limit.
+  const base = Buffer.byteLength(tmpdir()) <= 40 ? tmpdir() : '/tmp';
+  const root = await mkdtemp(join(base, 'bp-live-'));
   let context: BrowserContext | undefined;
   try {
     const profile = join(root, 'profile');
@@ -122,36 +144,49 @@ async function launch(executablePath: string): Promise<Session> {
   }
 }
 
-// Only a currently leased generation can receive a connection. Record the
-// original process identity before giving it out. Never substitute a blank tab.
-async function authorize(pool: Pool, queue: string, ticket: Ticket, identity?: string | null) {
+// Database time governs ownership. Keep the deadline conservative even on slow links.
+const lease = `
+  select extract(epoch from lease_until-clock_timestamp())::float8 * 1000 as ms
+    from bp_jobs where job_id=$1 and adapter=$2 and lease_owner=$3 and lease_generation=$4
+      and state='running' and lease_until>clock_timestamp()`;
+
+function remaining(ms: number | undefined, start: number) {
+  const left = (ms ?? 0) - (performance.now() - start);
+  if (!(left > 0)) throw new Error('Expired or foreign lease');
+  return left;
+}
+
+async function authorize(pool: Pool, queue: string, t: Ticket) {
   const start = performance.now();
-  const lease = `
-    select extract(epoch from lease_until-clock_timestamp())::float8 * 1000 as ms
-      from bp_jobs where job_id=$1 and adapter=$2 and lease_owner=$3 and lease_generation=$4
-        and state='running' and lease_until>clock_timestamp()`;
-  const params = [ticket.id, queue, ticket.owner, ticket.generation];
-  // Renewal checks are read-only. Serialize the initial binding across hosts
-  // on the job row, without holding a lock while Chromium starts.
-  const remaining = identity === undefined
-    ? (await pool.query<{ ms: number }>(lease, params)).rows[0]?.ms
-    : await withTransaction(pool, async tx => {
-      const result = await tx.query<{ ms: number }>(lease + ' for update', params);
-      if (!result.rows[0]) throw new Error('Expired or foreign lease');
-      const prior = await tx.query<{ identity: string }>(
-        "select detail->>'identity' as identity from bp_events where job_id=$1 and kind='live_browser' limit 1",
-        [ticket.id]);
-      if (prior.rows.length && prior.rows[0]!.identity !== identity) throw new Error('Original browser lost');
-      if (identity && !prior.rows.length) {
-        await tx.query("insert into bp_events(job_id,kind,detail) values ($1,'live_browser',$2::jsonb)",
-          [ticket.id, JSON.stringify({ identity })]);
-      }
-      return result.rows[0].ms;
-    });
-  if (remaining === undefined) throw new Error('Expired or foreign lease');
-  const ms = remaining - (performance.now() - start);
-  if (!(ms > 0)) throw new Error('Lease expired during authorization');
-  return ms;
+  const r = await pool.query<{ ms: number }>(lease, [t.id, queue, t.owner, t.generation]);
+  return remaining(r.rows[0]?.ms, start);
+}
+
+const latestBinding = `select detail from bp_events
+  where job_id=$1 and kind='live_browser' order by event_id desc limit 1`;
+
+// The preflight avoids launching a replacement for a strict session. The
+// transaction repeats the check under a job row lock immediately before grant.
+// Concurrent hosts cannot bind the same generation, even after a lost reply.
+async function bind(pool: Pool, queue: string, t: Ticket, identity: string, existing: boolean) {
+  const start = performance.now();
+  return withTransaction(pool, async tx => {
+    const r = await tx.query<{ ms: number }>(lease + ' for update', [t.id, queue, t.owner, t.generation]);
+    remaining(r.rows[0]?.ms, start);
+    const prior = (await tx.query<{ detail: Binding }>(latestBinding, [t.id])).rows[0]?.detail;
+    const checkpoint = !!t.action;
+    const replaced = !!prior && prior.identity !== identity;
+    if (prior && (!!prior.checkpoint !== checkpoint || (prior.generation ?? 0) >= t.generation)) {
+      throw new Error('Invalid recovery policy or stale generation');
+    }
+    if (existing && (!prior || replaced)) throw new Error('Browser superseded');
+    if (!existing && prior && t.action !== 'recover') throw new Error('Original browser lost');
+    if (!prior || checkpoint) {
+      await tx.query("insert into bp_events(job_id,kind,detail) values ($1,'live_browser',$2::jsonb)",
+        [t.id, JSON.stringify({ identity, generation: t.generation, checkpoint, replaced })]);
+    }
+    return { ms: r.rows[0]!.ms, start, state: replaced ? 'recovered' : existing ? 'resumed' : 'created' };
+  });
 }
 
 /** Run independently of the workers. Use a private directory and an authenticated
@@ -159,6 +194,8 @@ async function authorize(pool: Pool, queue: string, ticket: Ticket, identity?: s
 export async function startBrowserHost(options: BrowserHostOptions) {
   const { socketPath, pool, queue, maxSessions = 4, idleTimeoutMs = 120000 } = options;
   validateQueueName(queue);
+  if (options.recovery !== undefined && options.recovery !== 'checkpoint') throw new Error('Invalid recovery policy');
+  const checkpoint = options.recovery === 'checkpoint';
   if (!Number.isSafeInteger(maxSessions) || maxSessions < 1 || !Number.isSafeInteger(idleTimeoutMs) || idleTimeoutMs < 1) {
     throw new RangeError('Invalid live browser limits');
   }
@@ -186,12 +223,24 @@ export async function startBrowserHost(options: BrowserHostOptions) {
     const t: Ticket = JSON.parse(await line(client));
     if (!t || typeof t.id !== 'string' || typeof t.owner !== 'string' || !Number.isSafeInteger(t.generation)
         || stopping || busy.has(t.id)) throw new Error('Invalid or concurrent attachment');
+    if (checkpoint ? t.action !== 'resume' && t.action !== 'recover' : t.action !== undefined) {
+      throw new Error('Browser host and worker recovery policies must match');
+    }
+    if (t.action === 'resume' && !sessions.has(t.id)) {
+      client.end('missing\n');
+      return;
+    }
     busy.add(t.id);
     let s = sessions.get(t.id);
     try {
       if (s && s.generation >= t.generation) throw new Error('Stale generation');
-      await authorize(pool, queue, t, s ? undefined : null);
+      await authorize(pool, queue, t);
+      const existing = !!s;
       if (!s) {
+        const prior = (await pool.query<{ detail: Binding }>(latestBinding, [t.id])).rows[0]?.detail;
+        if (prior && (!checkpoint || !prior.checkpoint || !prior.generation || prior.generation >= t.generation)) {
+          throw new Error('Original browser lost or already assigned');
+        }
         if (sessions.size + launching >= maxSessions) throw new Error('Browser capacity reached');
         launching++;
         try { s = await launch(options.executablePath ?? '/usr/bin/chromium'); }
@@ -201,7 +250,8 @@ export async function startBrowserHost(options: BrowserHostOptions) {
         s.context.once('close', () => { void retire(t.id, created).catch(console.error); });
       }
       const session = s;
-      const ms = await authorize(pool, queue, t, session.identity);
+      const grant = await bind(pool, queue, t, session.identity, existing);
+      const ms = remaining(grant.ms, grant.start);
       if (stopping || client.destroyed || sessions.get(t.id) !== session) throw new Error('Attachment cancelled');
       session.upstream?.destroy();
       session.client?.destroy();
@@ -233,7 +283,7 @@ export async function startBrowserHost(options: BrowserHostOptions) {
       });
       const upstream = connect(session.port, '127.0.0.1');
       session.upstream = upstream;
-      client.write(session.path + '\n');
+      client.write(session.path + (checkpoint ? ' ' + grant.state : '') + '\n');
       pair(client, upstream);
     } catch (err) {
       if (s && !s.generation) await retire(t.id, s);
@@ -263,9 +313,11 @@ export async function startBrowserHost(options: BrowserHostOptions) {
     for (const [id, s] of sessions) {
       if (s.client || busy.has(id) || s.check) continue;
       s.check = (async () => {
-        const state = await pool.query('select state from bp_jobs where job_id=$1', [id]);
+        const state = await pool.query(`select state, (select detail->>'identity' from bp_events
+          where job_id=$1 and kind='live_browser' order by event_id desc limit 1) as identity
+          from bp_jobs where job_id=$1`, [id]);
         if (!s.client && !busy.has(id) && (Date.now() - s.idleSince >= idleTimeoutMs ||
-            !state.rows.length || ['completed','failed','cancelled'].includes(state.rows[0].state))) {
+            !state.rows.length || state.rows[0].identity !== s.identity || ['completed','failed','cancelled'].includes(state.rows[0].state))) {
           await retire(id, s);
         }
       })().catch(() => {

@@ -109,7 +109,9 @@ test('idle expiry refuses a blank replacement and duplicate controllers are refu
   const claim = await core.start({ adapter: 'live', payload: { name: 'draft', data: {} } });
   const first = createSessionBroker(socketPath, root, claim);
   try {
-    assert.match(await first.request({ op: 'connect' }), /^ws\+unix:/);
+    const endpoint = await first.request({ op: 'connect' });
+    assert(typeof endpoint === 'string');
+    assert.match(endpoint, /^ws\+unix:/);
     const duplicate = createSessionBroker(socketPath, root, claim);
     await assert.rejects(duplicate.request({ op: 'connect' }), /lease rejected/);
     await duplicate.close();
