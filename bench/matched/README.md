@@ -129,4 +129,4 @@ bash bench/matched/run.sh > "$out/trials.jsonl"
 node bench/matched/check.mjs "$out/trials.jsonl"
 ```
 
-Run `node bench/matched/check.mjs` without arguments to validate and summarize the published trials.
+Run `node bench/matched/check.mjs` without arguments to validate and summarize the published trials. Run `node bench/matched/charts.mjs` to regenerate the two SVG charts in the [project README](../../README.md).

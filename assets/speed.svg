@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="298" viewBox="0 0 760 298" role="img" aria-labelledby="title">
+<title id="title">Small job medians at concurrency eight. Higher throughput and lower CPU and RAM are better.</title>
+<rect x="0" y="0" width="760" height="298" rx="14" fill="#101923"/>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="24" y="36" fill="#edf4fa" font-size="21" font-weight="700" text-anchor="start">Small jobs</text>
+<text x="736" y="35" fill="#adbed0" font-size="16" font-weight="500" text-anchor="end">8 at once   /   5 runs per setup</text>
+<text x="24" y="76" fill="#adbed0" font-size="16" font-weight="500" text-anchor="start">Queue</text>
+<text x="467" y="76" fill="#adbed0" font-size="16" font-weight="500" text-anchor="end">Jobs/sec ↑</text>
+<text x="604" y="76" fill="#adbed0" font-size="16" font-weight="500" text-anchor="end">CPU ms/job ↓</text>
+<text x="736" y="76" fill="#adbed0" font-size="16" font-weight="500" text-anchor="end">RAM MiB ↓</text>
+<rect x="24" y="89" width="712" height="1" rx="4" fill="#344352"/>
+<text x="24" y="120" fill="#edf4fa" font-size="17" font-weight="700" text-anchor="start">BP batch</text>
+<rect x="155" y="106" width="239" height="15" rx="4" fill="#233241"/>
+<rect x="155" y="106" width="239" height="15" rx="4" fill="#54e3bb"/>
+<text x="467" y="120" fill="#54e3bb" font-size="18" font-weight="700" text-anchor="end">1,910</text>
+<text x="604" y="120" fill="#54e3bb" font-size="18" font-weight="700" text-anchor="end">0.39</text>
+<text x="736" y="120" fill="#54e3bb" font-size="18" font-weight="700" text-anchor="end">69.9</text>
+<text x="24" y="158" fill="#edf4fa" font-size="17" font-weight="500" text-anchor="start">BullMQ</text>
+<rect x="155" y="144" width="239" height="15" rx="4" fill="#233241"/>
+<rect x="155" y="144" width="205" height="15" rx="4" fill="#90a6be"/>
+<text x="467" y="158" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">1,638</text>
+<text x="604" y="158" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">0.47</text>
+<text x="736" y="158" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">100.9</text>
+<text x="24" y="196" fill="#edf4fa" font-size="17" font-weight="500" text-anchor="start">pg-boss</text>
+<rect x="155" y="182" width="239" height="15" rx="4" fill="#233241"/>
+<rect x="155" y="182" width="128" height="15" rx="4" fill="#90a6be"/>
+<text x="467" y="196" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">1,022</text>
+<text x="604" y="196" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">2.43</text>
+<text x="736" y="196" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">86.4</text>
+<text x="24" y="234" fill="#edf4fa" font-size="17" font-weight="500" text-anchor="start">BP default</text>
+<rect x="155" y="220" width="239" height="15" rx="4" fill="#233241"/>
+<rect x="155" y="220" width="112" height="15" rx="4" fill="#2eae94"/>
+<text x="467" y="234" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">892</text>
+<text x="604" y="234" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">3.41</text>
+<text x="736" y="234" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">72.0</text>
+<text x="24" y="272" fill="#edf4fa" font-size="17" font-weight="500" text-anchor="start">BP prepared</text>
+<rect x="155" y="258" width="239" height="15" rx="4" fill="#233241"/>
+<rect x="155" y="258" width="110" height="15" rx="4" fill="#2eae94"/>
+<text x="467" y="272" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">881</text>
+<text x="604" y="272" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">2.38</text>
+<text x="736" y="272" fill="#edf4fa" font-size="18" font-weight="500" text-anchor="end">70.8</text>
+</g>
+</svg>

@@ -4,6 +4,7 @@ How to run the runtime, what each process does, and what to do when a job stops.
 what the code in `src/` does; where a behaviour was checked by running it, see
 [Verification status](#verification-status).
 
+- [Local setup](#local-setup)
 - [Processes](#processes)
 - [Schema migration](#schema-migration)
 - [Submitting and reading jobs](#submitting-and-reading-jobs)
@@ -14,6 +15,53 @@ what the code in `src/` does; where a behaviour was checked by running it, see
 - [Diagnosing a job](#diagnosing-a-job)
 - [Health, exit codes and error codes](#health-exit-codes-and-error-codes)
 - [Verification status](#verification-status)
+
+## Local setup
+
+Use Node.js 22.6+ and a development PostgreSQL 14+ database owned by your role. Replace the sample database URL with your own. In a source checkout, run `npm ci` and `npm run build`. In the commands below, `bp` stands for `node dist/cli.js`.
+
+For a disposable in-process example, run `npm run try` with local Docker. It ignores `DATABASE_URL` and uses its own PostgreSQL container. For a full worker, set `DATABASE_URL` and choose one of the following modes.
+
+### Linux sandbox
+
+Run as a regular user with bubblewrap, systemd user scopes and cgroup v2. The sandbox demo starts its own loopback receiver, runs the echo adapter and checks that two identical submissions produce one delivery. It creates and drops a random schema and a temporary work directory.
+
+```sh
+export DATABASE_URL='postgres://bp:bp@127.0.0.1:5432/bp_dev'
+npm run demo
+```
+
+For a persistent worker, point the two bundled adapters at your own receiving endpoints. Replace these example addresses. Configure query support and deduplication only when the destination honors them.
+
+```sh
+export BP_DESTINATION_ECHO_URL='http://127.0.0.1:9000/echo'
+export BP_DESTINATION_REPORT_URL='http://127.0.0.1:9000/report'
+```
+
+### Offline VM
+
+On Apple Silicon, install the [Olostep CLI](https://github.com/olostep-api/blood-sandbox) and verify its base guest. Set `DATABASE_URL` as above. The [example offline command](adapters.md#offline-vm-commands) takes JSON input and returns a byte count. This mode requires a reviewed command and has no SDK socket.
+
+```sh
+export BP_OLOSTEP_BIN="$(command -v blood-sandbox)"
+export BP_ADAPTERS_DIR="$PWD/examples/offline"
+export BP_CONCURRENCY=1
+npm run demo
+```
+
+### Run persistent jobs
+
+For an existing installation, [read the upgrade steps](#schema-migration) first. Use the same settings in each terminal. The API has no built-in authentication or TLS. Keep it on loopback or behind an authenticated proxy.
+
+1. Run `npm run migrate` once and start `npm run api`.
+2. In another terminal, start `npm run worker`.
+3. In a third terminal, run `node dist/cli.js capabilities`, then submit one job.
+
+```sh
+node dist/cli.js submit --adapter echo --payload '{"message":"hello"}' --idempotency-key hello-1
+```
+
+For the VM, use `--adapter size` instead. The byte count is 20 for the compact JSON plus its newline. Inspect the returned job ID with `node dist/cli.js status <job-id> --include steps,effects,events`.
 
 ## Processes
 
@@ -79,8 +127,6 @@ Read by `bp api` and `bp worker`:
 | `DATABASE_URL` | none | Required by `createPool`; without it the process fails with `DATABASE_URL is not set`. |
 | `BP_OLOSTEP_BIN` | unset | Select the offline VM backend with the absolute path to the verified CLI. Use a separate adapter directory. |
 | `BP_API_HOST` | `127.0.0.1` | Bind address of the operator API. |
-| `BP_API_HOST` | `127.0.0.1` | Explicit bind address for the API. |
-| `BP_OLOSTEP_BIN` | unset | Absolute path to the offline VM CLI. Use only with matching manifests. |
 | `BP_ADAPTERS_DIR` | `<package root>/adapters` | Adapter directories, each with a `manifest.json`. |
 | `BP_WORK_ROOT` | `<tmpdir>/bp-work` | Parent of the per-attempt work directories. |
 | `BP_CONCURRENCY` | `4` | Attempts run at once by this worker. Integer ≥ 1. |
@@ -88,6 +134,7 @@ Read by `bp api` and `bp worker`:
 | `BP_ALLOW_DEGRADED_ISOLATION` | off | `1` or `true` waives the `pid` boundary for `untrusted` adapters, and only that boundary. |
 | `BP_API_PORT` | `8080` | API port. |
 | `BP_POOL_MAX` | `10` | Postgres pool size (`src/db/pool.ts`). |
+| `BP_PREPARED` | off | Set to `1` to reuse named claim and completion statements on compatible PostgreSQL sessions. |
 | `BP_NAME` | `blood-pool` | Postgres `application_name`. |
 | `BP_DESTINATION_<ID>_URL` | none | `POST` endpoint of destination `<ID>`. Required for every destination a manifest names. |
 | `BP_DESTINATION_<ID>_QUERY_URL` | none | `GET ?key=<effect key>` lookup. Without it the driver reports `query: false`. |
@@ -136,6 +183,21 @@ fields need the HTTP route. An `Idempotency-Key` header becomes `submission_key`
 returns the newest 100 jobs unless `limit` says otherwise. `GET /v1/jobs/:id` takes
 `include=steps,effects,events`. `bp events` shows the most recent 1000 events of a job, oldest
 first.
+
+### HTTP routes
+
+| Route | Purpose |
+| --- | --- |
+| `POST /v1/jobs` | Submit a job. `Idempotency-Key` becomes `submission_key`. 201 created, 200 duplicate, 409 same key with a different payload. |
+| `GET /v1/jobs/:id?include=steps,effects,events` | One job with the requested sections. |
+| `GET /v1/jobs` | Filter by `tenant`, `state` (repeatable), `adapter`, `limit`, `before`. |
+| `POST /v1/effects/:key/resolve` | Operator decision: `confirm`, `resend` or `abandon`. |
+| `GET /v1/capabilities` | Sandbox probe of this host. |
+| `GET /v1/health` | `{ status, jobs_running, held_effects }`. |
+
+Request bodies over 1 MiB are answered `413`. The API has no authentication and no TLS: keep it on
+a trusted network or behind a proxy that provides both. It never claims or runs a job; it reads jobs
+and effects and records operator decisions (`src/api/server.ts`).
 
 ## Admission limits
 

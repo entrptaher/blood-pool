@@ -1,6 +1,6 @@
 # Blood Pool against other queues
 
-> These tables describe the December 30 reference runs published with [d89f293](https://github.com/entrptaher/blood-pool/commit/d89f29344a7d215f42d6fd1def0b8d9ef53f5afb). That revision predates the single-use resend grant and strict empty-procfs mode. See the [new recovery and strict worker run](../bench/results/strict/README.md) for the subsequent verification.
+> These tables describe the December 30 reference runs published with [d89f293](https://github.com/entrptaher/blood-pool/commit/d89f29344a7d215f42d6fd1def0b8d9ef53f5afb). That revision predates the single-use resend grant and strict empty-procfs mode. See the [latest queue and recovery results](../bench/matched/README.md) for the current receipt checks and the [strict worker run](../bench/results/strict/README.md) for sandbox performance.
 
 Measured correctness results for Blood Pool and the ten other adapters in the harness, from
 [bench/README.md](../bench/README.md). Every number below comes from a measured run in this
