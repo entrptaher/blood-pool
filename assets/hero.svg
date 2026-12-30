@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 292" width="1000" height="292" role="img" aria-labelledby="title desc">
+  <title id="title">Blood Pool</title>
+  <desc id="desc">Durable background jobs for Node.js. A ruby droplet pulses above a pool as jobs flow in from both sides.</desc>
+  <defs>
+    <radialGradient id="field" cx=".77" cy=".58" r=".46" gradientTransform="translate(0 -1.16) scale(1 3)">
+      <stop stop-color="#600d20"/><stop offset=".58" stop-color="#240912"/><stop offset="1" stop-color="#100d12"/>
+    </radialGradient>
+    <linearGradient id="ruby" x1=".12" x2=".9" y1=".12" y2=".84">
+      <stop stop-color="#ffaf9d"/><stop offset=".25" stop-color="#ff354b"/><stop offset=".6" stop-color="#ef002f"/><stop offset="1" stop-color="#820325"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".5" y2="1">
+      <stop stop-color="#fff5ee"/><stop offset=".48" stop-color="#ff637b"/><stop offset="1" stop-color="#ec163e"/>
+    </linearGradient>
+    <linearGradient id="traces">
+      <stop stop-color="#ef1e42" stop-opacity="0"/><stop offset=".4" stop-color="#fc2448"/><stop offset=".7" stop-color="#fc2448"/><stop offset="1" stop-color="#f32748" stop-opacity=".05"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ff173e" stop-opacity=".82"/><stop offset="1" stop-color="#ff173e" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ff9aa7" opacity=".18"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop offset=".43" stop-color="black"/><stop offset=".78" stop-color="white"/>
+    </linearGradient>
+    <mask id="right"><rect width="1000" height="292" fill="url(#fade)"/></mask>
+    <clipPath id="banner"><rect width="1000" height="292" rx="20"/></clipPath>
+    <path id="route" d="M502 114H551Q565 114 578 127L637 186Q647 196 666 196H863Q878 196 891 183L942 132Q954 120 968 120H1030"/>
+    <path id="drop" d="M766 32C754 61 699 105 699 145A67 67 0 0 0 833 145C833 105 778 61 766 32Z"/>
+    <style>
+      .flow { opacity:0 }
+      @media (prefers-reduced-motion: no-preference) {
+        .float {animation: float 4.4s ease-in-out infinite}
+        .ripple {transform-origin:766px 231px;animation: ripple 4.4s ease-out infinite}
+        .echo {animation-delay:-2.2s}
+        .flow {opacity:1;stroke-dasharray:42 640;animation: send 4.4s linear infinite}
+        .back {animation-delay:-1.9s}
+        .light {animation: light 4.4s ease-in-out infinite}
+      }
+      @keyframes float {0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+      @keyframes ripple {0%{transform:scale(.3);opacity:0}15%{opacity:.92}100%{transform:scale(2.55);opacity:0}}
+      @keyframes send {from{stroke-dashoffset:42}to{stroke-dashoffset:-640}}
+      @keyframes light {50%{opacity:.36}}
+    </style>
+  </defs>
+
+  <g clip-path="url(#banner)">
+    <rect width="1000" height="292" fill="url(#field)"/>
+    <rect width="1000" height="292" fill="url(#dots)" mask="url(#right)"/>
+    <g fill="none" stroke="url(#traces)" stroke-width="1.4">
+      <use href="#route" opacity=".48"/>
+      <use href="#route" y="-25" opacity=".24"/>
+      <use href="#route" y="-50" opacity=".13"/>
+      <use href="#route" y="25" opacity=".3"/>
+      <use href="#route" y="50" opacity=".18"/>
+      <g stroke="#ff526d" stroke-width="2">
+        <use href="#route" class="flow"/>
+        <use href="#route" class="flow back" y="-25"/>
+      </g>
+    </g>
+    <g fill="#ff586e">
+      <circle cx="605" cy="154" r="3"/><circle cx="637" cy="161" r="3"/>
+      <circle cx="915" cy="159" r="3"/><circle cx="951" cy="149" r="3"/>
+    </g>
+    <g fill="none" stroke="#fe244b">
+      <ellipse cx="766" cy="231" rx="250" ry="52" opacity=".16"/>
+      <ellipse cx="766" cy="231" rx="182" ry="39" opacity=".3"/>
+      <ellipse cx="766" cy="231" rx="122" ry="26" opacity=".55"/>
+      <ellipse cx="766" cy="231" rx="72" ry="15" stroke="#ff536b" stroke-width="1.5"/>
+      <ellipse cx="766" cy="231" rx="108" ry="23" class="ripple" opacity=".55"/>
+      <ellipse cx="766" cy="231" rx="108" ry="23" class="ripple echo" opacity=".35"/>
+    </g>
+    <ellipse cx="766" cy="231" rx="126" ry="24" fill="url(#light)" class="light"/>
+    <ellipse cx="766" cy="231" rx="30" ry="5" fill="#ff858a" opacity=".74"/>
+    <g class="float">
+      <circle cx="766" cy="145" r="120" fill="url(#light)" opacity=".54"/>
+      <use href="#drop" fill="url(#ruby)" stroke="url(#edge)" stroke-width="2"/>
+      <path d="M765 46C751 75 702 113 706 151Q716 115 746 86Z" fill="#ffb7ae" opacity=".55"/>
+      <path d="M779 68C804 106 836 143 803 184Q839 156 818 118Z" fill="#770323" opacity=".55"/>
+      <path d="M712 164Q735 208 797 194Q742 222 712 164Z" fill="#ff3853" opacity=".68"/>
+      <path d="M729 129L766 111L803 129L766 147Z" fill="#fff8f6"/>
+      <path d="M729 146L766 164L803 146M729 163L766 181L803 163" fill="none" stroke="#fff8f6" stroke-width="7" stroke-linejoin="round"/>
+    </g>
+
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="52" y="160" font-weight="bold" font-size="90" letter-spacing="-4" fill="#ff3657">Blood<tspan fill="#fff9f9"> Pool</tspan></text>
+      <text x="57" y="211" font-size="26" letter-spacing="-.5" fill="#e6dce0">Durable background jobs for Node.js</text>
+    </g>
+    <g fill="#ff526d">
+      <rect x="57" y="61" width="7" height="13" rx="1"/><rect x="68" y="61" width="7" height="13" rx="1" opacity=".66"/><rect x="79" y="61" width="7" height="13" rx="1" opacity=".33"/>
+      <text x="98" y="74" font-family="Menlo, Consolas, monospace" font-size="17" font-weight="bold" letter-spacing="2">PGLITE + POSTGRESQL</text>
+    </g>
+  </g>
+</svg>

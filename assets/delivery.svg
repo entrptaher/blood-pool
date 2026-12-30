@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 302" width="760" height="302" role="img" aria-labelledby="title desc">
+  <title id="title">How Blood Pool recovers a lost webhook reply</title>
+  <desc id="desc">One webhook is delivered. Its reply is lost. Blood Pool looks up the receipt and confirms the original delivery without sending the webhook again.</desc>
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2=".98" y2=".4">
+      <stop stop-color="#290e18"/><stop offset=".65" stop-color="#141116"/>
+    </linearGradient>
+    <path id="tip" d="M-8 -5L0 0L-8 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="path" d="M102 0H658"/>
+    <style>
+      text { font-family:Arial,Helvetica,sans-serif; fill:#fff8fa; text-anchor:middle }
+      .label { font-size:17px; font-weight:600 }
+      .trace { stroke-width:1.7; stroke:#a59ba6; fill:none }
+      .beam { stroke:#ff465e; stroke-width:3; stroke-linecap:round; fill:none; opacity:0 }
+      .step { fill:#1a151c; stroke:#493641; stroke-width:1.2 }
+      @media (prefers-reduced-motion: no-preference) {
+        .beam { stroke-dasharray:46 600; stroke-dashoffset:46; animation: travel 10s ease-in-out infinite }
+        .miss .beam { animation-name:lost; stroke:#ffbc71 }
+        .step { animation:active 10s ease-in-out infinite }
+        .cross { animation:cross 10s ease-in-out infinite; transform-origin:220px 0 }
+        .second .beam,.second .step { animation-delay:2s }
+        .third .beam,.third .step { animation-delay:4s }
+        .fourth .beam,.fourth .step { animation-delay:6s }
+        .done { animation:done 10s ease-in-out infinite }
+      }
+      @keyframes travel {
+        0% { opacity:0; stroke-dashoffset:46 }
+        2%,16% { opacity:1 }
+        18%,100% { opacity:0; stroke-dashoffset:-556 }
+      }
+      @keyframes lost {
+        0% { opacity:0; stroke-dashoffset:46 }
+        2%,14% { opacity:1 }
+        16%,100% { opacity:0; stroke-dashoffset:-431 }
+      }
+      @keyframes active {
+        0%,21%,100% { fill:#1a151c;stroke:#493641 }
+        4%,17% { fill:#481322;stroke:#ff546e }
+      }
+      @keyframes cross { 0%,32%,39%,100% {transform:scale(1)} 35% {transform:scale(1.35)} }
+      @keyframes done { 0%,76%,100%{fill:#1e171d} 80%,95% {fill:#561627} }
+    </style>
+  </defs>
+  <rect width="760" height="302" rx="16" fill="url(#panel)"/>
+  <g font-size="19" font-weight="700">
+    <text x="103" y="36">Blood Pool</text>
+    <text x="657" y="36">Receiver</text>
+  </g>
+  <g stroke="#63515f" stroke-width="2" stroke-dasharray="3 4">
+    <path d="M102 47V227M658 47V227"/>
+  </g>
+  <g transform="translate(0 70)" class="first">
+    <use href="#path" class="trace"/>
+    <use href="#path" class="beam"/>
+    <circle cx="102" r="7" fill="#ff4a63"/>
+    <use href="#tip" x="657" color="#e1d7df"/>
+    <rect x="274" y="-17" width="212" height="34" rx="8" class="step"/>
+    <text x="380" y="6" class="label">1. Send webhook</text>
+  </g>
+  <g transform="translate(0 117)" class="second miss">
+    <path d="M102 0H212" stroke="#725349" stroke-dasharray="5 5" stroke-width="1.6"/>
+    <path d="M658 0H230" class="trace" style="stroke:#dfa962"/>
+    <path d="M658 0H230" class="beam"/>
+    <circle cx="658" r="7" fill="#ffbf76"/>
+    <path d="M214 -6L226 6M214 6L226 -6" stroke="#ffbf76" stroke-linecap="round" stroke-width="3.5" class="cross"/>
+    <rect x="274" y="-17" width="212" height="34" rx="8" class="step"/>
+    <text x="380" y="6" class="label" style="fill:#ffc984">2. Reply lost</text>
+  </g>
+  <g transform="translate(0 164)" class="third">
+    <use href="#path" class="trace"/>
+    <use href="#path" class="beam"/>
+    <circle cx="102" r="7" fill="#ff4a63"/>
+    <use href="#tip" x="657" color="#e1d7df"/>
+    <rect x="274" y="-17" width="212" height="34" rx="8" class="step"/>
+    <text x="380" y="6" class="label">3. Look up receipt</text>
+  </g>
+  <g transform="translate(0 211)" class="fourth">
+    <path d="M658 0H102" class="trace"/>
+    <path d="M658 0H102" class="beam"/>
+    <circle cx="658" r="7" fill="#fff4fa"/>
+    <use href="#tip" transform="translate(103 0) rotate(180)" color="#e1d7df"/>
+    <rect x="274" y="-17" width="212" height="34" rx="8" class="step"/>
+    <text x="380" y="6" class="label">4. Confirm delivery</text>
+  </g>
+  <rect x="14" y="243" width="732" height="45" rx="9" class="done" fill="#1e171d"/>
+  <text y="272" x="380" font-weight="bold" font-size="19">2 submissions<tspan fill="#ff556e">   →   </tspan>1 job<tspan fill="#ff556e">   →   </tspan>1 delivery</text>
+</svg>
