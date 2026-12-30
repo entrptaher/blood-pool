@@ -1,7 +1,9 @@
-import { writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { cp, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import type { PlaywrightEngine } from './playwright.js';
 import type { Processor } from './handler.js';
 
 /**
@@ -9,7 +11,9 @@ import type { Processor } from './handler.js';
  * relative to the worker's cwd. An inline function must be self-contained:
  * closure state, environment variables and host globals are never copied.
  */
-export async function pack(queue: string, handler: URL | string | Processor, outDir: string): Promise<string> {
+export async function pack(
+  queue: string, handler: URL | string | Processor<any, unknown, any>, outDir: string, engine?: PlaywrightEngine,
+): Promise<string> {
   const inline = typeof handler === 'function';
   const entry = inline ? 'bp:inline' : handler instanceof URL ? fileURLToPath(handler) : resolve(handler);
   const runtime = fileURLToPath(new URL('./handler.js', import.meta.url));
@@ -21,7 +25,7 @@ export async function pack(queue: string, handler: URL | string | Processor, out
       contents: `
         import { runHandler } from ${JSON.stringify(runtime)};
         try {
-          await runHandler(${JSON.stringify(queue)}, async () => (await import(${JSON.stringify(entry)})).default);
+          await runHandler(${JSON.stringify(queue)}, async () => (await import(${JSON.stringify(entry)})).default, ${JSON.stringify(engine)});
         } catch (error) {
           if (${inline} && error instanceof ReferenceError) {
             console.error('Inline processors cannot use captured variables. Pass a module URL for imports.');
@@ -43,6 +47,9 @@ export async function pack(queue: string, handler: URL | string | Processor, out
         }));
       },
     }] : [],
+    // Playwright loads assets relative to its package. Keep it external and
+    // stage the matching installed client only for explicitly enabled workers.
+    external: ['playwright-core'],
     bundle: true,
     platform: 'node',
     target: 'node22',
@@ -55,5 +62,9 @@ export async function pack(queue: string, handler: URL | string | Processor, out
   });
   if (result.outputFiles.length !== 1) throw new Error('The processor must bundle into a single JS file');
   await writeFile(output, result.outputFiles[0]!.contents, { flag: 'wx', mode: 0o600 });
+  if (engine) {
+    const client = dirname(createRequire(import.meta.url).resolve('playwright-core/package.json'));
+    await cp(client, join(outDir, 'node_modules', 'playwright-core'), { recursive: true });
+  }
   return output;
 }

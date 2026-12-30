@@ -10,6 +10,7 @@ From the private repository, use Node.js 22.6+ and run `npm ci`. Choose one exam
 | --- | --- | --- |
 | `npm run try` | A lost webhook reply, recovered in process | Node.js |
 | `npm run build && node examples/node/local.mjs` | A [sandboxed sum](../examples/node/local.mjs) with PGlite | [Linux worker host](operations.md#linux-sandbox) |
+| `npm run demo:playwright` | [Fill a form, click Save and take a screenshot](../examples/node/playwright.mjs) | Linux worker host and Chromium |
 | `npm run demo:browser` | [Read an offline HTML title](../examples/node/browser-demo.mjs) with real Chromium and PGlite | Linux worker host and Chromium |
 
 Set `CHROMIUM_PATH` for the examples if your executable is elsewhere than `/usr/bin/chromium`. Run as a regular user. A failed isolation probe stops the SDK worker before it claims anything.
@@ -103,9 +104,38 @@ Await each `ctx.step(name, fn)` sequentially and keep names and order stable. On
 
 For a write, configure a destination driver on the worker, for example `drivers: new Map([['mail', createHttpDriver({id:'mail', url, queryUrl})]])`. Import `createHttpDriver` from `blood-pool`. Call `await ctx.effect('mail', request, 'send-report')` as its own checkpoint outside any step. This uses the [receipt and hold protocol](adapters.md#when-the-runtime-resends). A browser click or an arbitrary network call cannot inherit those guarantees.
 
+## Native Playwright
+
+Use a dedicated queue for trusted, operator-controlled handlers and inputs. Set the mode on the worker. Producers cannot enable it in a job. The handler gets a [Playwright Browser](https://playwright.dev/docs/api/class-browser) through Playwright's own connection protocol. There is no Blood Pool method list between you and its pages, contexts, locators, routing, events, tracing or downloads.
+
+```js
+import { Worker } from 'blood-pool';
+
+const worker = new Worker('forms', async (job, ctx) => {
+  return ctx.step('save draft', async () => {
+    const page = await ctx.browser.newPage();
+    await page.goto('https://app.example.org/drafts/new');
+    await page.getByLabel('Title').fill(job.data.title);
+    await page.getByRole('button', { name: 'Save' }).click();
+    return page.getByRole('status').innerText();
+  });
+}, { browser: { mode: 'playwright', trusted: true } });
+
+await worker.ready();
+```
+
+Replace the example URL and selectors with your application. For a working self-contained example, use `npm run demo:playwright`. The [demo](../examples/node/playwright.mjs) runs offline with PGlite. For handler modules, import the `PlaywrightProcessor<Data, Result>` type from `blood-pool`. Use `PlaywrightWorkerOptions` for separately typed options.
+
+- **Engines.** The default is Chromium at `/usr/bin/chromium`. Set `browser.executablePath` or use `engine: 'firefox'` or `'webkit'` with the corresponding Playwright binaries and OS dependencies installed. The demo reads `BROWSER_ENGINE` and `BROWSER_PATH`. Use matching [Playwright browser versions](https://playwright.dev/docs/browsers).
+- **Lifecycle.** Each attempt gets a fresh [browser server](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server). The worker owns launch and teardown. Pass supported server options through `browser.launchOptions`. Blood Pool controls the endpoint and process environment and enables Chromium's native sandbox. A connected browser follows Playwright's remote API semantics. Persistent-profile launch and the Playwright Test runner are separate workflows.
+- **Files.** Use paths under `/work` for client output. Use `download.saveAs()` for remote downloads. Workspaces are temporary unless the worker has a retained `workRoot`. Store large artifacts outside job results. Avoid committing cookies, traces or credentials to logs or job history.
+- **Network.** Native Playwright can reach the browser host's network. The restricted browser's `allowHosts`, `maxPages` and `timeoutMs` options are rejected. Use Playwright context timeouts and separate host-level controls. Never pass untrusted URLs or arbitrary scripts into this worker.
+- **Replay.** By default the worker writes a durable marker before handing over the Playwright connection. If the attempt then fails, or another worker takes over without a final result, Blood Pool fails the job without running the handler again. This is conservative even when no click occurred. Check the destination before submitting a new request. A saved final result can still complete on takeover. Keep the event history until the job is terminal.
+- **Safe retries.** For repeatable work set `browser.allowReplay: true` on every worker for that queue. Completed checkpoints can be reused and unfinished steps can run again in a fresh browser. Neither a live tab nor a website's transaction is checkpointed. An idempotency key on the queue deduplicates submissions only. For irreversible effects, prefer the receipt protocol or enforce idempotency at the destination.
+
 ## Browser boundaries
 
-Browser access is opt-in. Without `browser`, page requests are rejected. With `browser: {}`, use `page.setContent(html)` for offline static HTML with JavaScript disabled. With `allowHosts`, use `page.goto(url)`. The worker proxies HTTPS GETs to exact public hostnames on port 443, including page resources. Redirects, cookie forwarding, arbitrary JavaScript evaluation, browser automation of writes and WebSockets are outside this interface. Await each browser command in order. Use `title()`, `textContent(css)` and `close()`. The default is four total pages per attempt and a 15-second browser operation timeout.
+The following restrictions apply to the default broker. Browser access is opt-in. Without `browser`, page requests are rejected. With `browser: {}`, use `page.setContent(html)` for offline static HTML with JavaScript disabled. With `allowHosts`, use `page.goto(url)`. The worker proxies HTTPS GETs to exact public hostnames on port 443, including page resources. Redirects, cookie forwarding, arbitrary JavaScript evaluation, browser automation of writes and WebSockets are outside this interface. Await each browser command in order. Use `title()`, `textContent(css)` and `close()`. The default is four total pages per attempt and a 15-second browser operation timeout.
 
 The adapter has a separate HTTP allowlist for `ctx.fetch` via the `egress` worker option. Chromium is a **separate host-side process** outside the adapter’s bubblewrap sandbox and resource limits. Give browser workers their own OS resource and network controls. Do not mix mutually hostile tenants. See [security limits](security.md).
 

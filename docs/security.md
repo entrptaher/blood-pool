@@ -11,6 +11,8 @@ adapter author's side.
 
 **Node SDK.** Handler files and their import graph are trusted deployment inputs. The worker bundles them on the host, then executes the bundle in the adapter sandbox. Chromium runs separately on the host with its own native sandbox. Browser sessions are per attempt. The adapter cgroup does not account for Chromium. Apply separate limits and outbound network controls to browser worker hosts. See [browser boundaries](node.md#browser-boundaries).
 
+**Native Playwright.** Only enable `mode: 'playwright', trusted: true` on a dedicated queue for trusted job authors and controlled inputs. The Node handler stays inside bubblewrap. The browser runs outside it with the network and filesystem capabilities of the worker host. Treat its automation channel as privileged. The worker starts a loopback Playwright server and relays the connection over an attempt-specific Unix socket. Direct browser actions do not pass through the SDK egress proxy, effect engine or per-command lease checks. The worker closes the browser on detected lease loss and cleanup. Already issued actions can still finish. Apply independent firewall, credential and resource boundaries. The adapter cgroup does not limit the browser. See [native Playwright](node.md#native-playwright).
+
 ## Who is trusted with what
 
 | Party | Trusted to |

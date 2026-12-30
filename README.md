@@ -10,6 +10,7 @@
 <p align="center">
   <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
   <a href="#nodejs-sdk">Node.js SDK</a> &nbsp;·&nbsp;
+  <a href="#playwright">Playwright</a> &nbsp;·&nbsp;
   <a href="#how-recovery-works">Recovery</a> &nbsp;·&nbsp;
   <a href="#choose-your-setup">Setup</a> &nbsp;·&nbsp;
   <a href="#benchmarks">Benchmarks</a> &nbsp;·&nbsp;
@@ -61,7 +62,17 @@ await worker.ready();
 
 [Install and deploy](docs/node.md) · [Bundle a TypeScript handler](examples/node/title.ts) · [Use PGlite locally](examples/node/local.mjs)
 
-Try `npm run demo:browser` on a Linux sandbox host with Chromium. The Node handler runs in a sandbox. Chromium runs separately with its own sandbox. A replacement worker restores saved results and opens a fresh browser when needed.
+## Playwright
+
+The worker above uses a restricted browser for read-only access. For trusted automation, [run a real Playwright form](examples/node/playwright.mjs) on a Linux sandbox host with Chromium.
+
+```sh
+npm run demo:playwright
+```
+
+Set `browser: { mode: 'playwright', trusted: true }` on a dedicated worker. Its `ctx.browser` is a Playwright `Browser`. You can fill forms, click buttons, evaluate JavaScript, manage cookies and take screenshots.
+
+**Writes can outlive a worker.** By default, Blood Pool stops automatic replay after granting native browser access. [Review the network permissions and retry policy](docs/node.md#native-playwright) before enabling this mode.
 
 ## How recovery works
 

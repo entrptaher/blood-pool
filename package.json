@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "local": "npm run build && node dist/cli.js local",
     "try": "npm run build && node examples/try.mjs",
+    "demo:playwright": "npm run build && node examples/node/playwright.mjs",
     "demo:browser": "npm run build && node examples/node/browser-demo.mjs",
     "demo": "npm run build && node examples/demo.mjs",
     "test": "npm run build && node --test \"dist/**/*.test.js\"",

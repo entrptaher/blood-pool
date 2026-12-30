@@ -16,7 +16,8 @@ export interface RuntimeOptions {
   keepPoolOpen?: boolean;
   requireFinalStep?: boolean;
   /** Host capability, never taken from a job payload. One broker per attempt. */
-  browserFactory?: () => {request(value: unknown): Promise<unknown>; close(): Promise<void>};
+  preventBrowserReplay?: boolean;
+  browserFactory?: (workDir: string) => {request(value: unknown): Promise<unknown>; close(): Promise<void>};
   adaptersDir: string;
   olostepBinary?: string;
   workRoot: string;

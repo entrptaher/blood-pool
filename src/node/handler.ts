@@ -1,5 +1,7 @@
 /** This module belongs to the sandbox bundle. Never import worker-side code here. */
 import { connect, effectKey, FencedOutError, readInvocation, type Bp } from '../sdk/index.js';
+import type { Browser } from 'playwright-core';
+import type { PlaywrightEngine } from './playwright.js';
 import { createBrowserClient } from './browser-client.js';
 
 export interface Job<Data = any> {
@@ -9,22 +11,27 @@ export interface Job<Data = any> {
   attempt: number;
 }
 
-export interface Context {
+export interface Context<B = ReturnType<typeof createBrowserClient>> {
   /** Checkpoints are sequential. On replay the callback is skipped and the saved JSON is returned. */
   step<T>(name: string, run: () => T | Promise<T>): Promise<T>;
   /** A separate checkpoint. The runtime dispatches the request and returns the confirmed receipt. */
   effect<Receipt = unknown>(destination: string, request: unknown, name?: string): Promise<Receipt>;
   fetch: Bp['fetch'];
-  browser: ReturnType<typeof createBrowserClient>;
+  browser: B;
 }
 
-export type Processor<Data = any, Result = unknown> = (job: Job<Data>, ctx: Context) => Result | Promise<Result>;
+export type Processor<Data = any, Result = unknown, B = ReturnType<typeof createBrowserClient>> =
+  (job: Job<Data>, ctx: Context<B>) => Result | Promise<Result>;
+export type PlaywrightContext = Context<Browser>;
+export type PlaywrightProcessor<Data = any, Result = unknown> = Processor<Data, Result, Browser>;
 
 const FINAL = '$result';
 class Held extends Error {}
 
 /** Entry point called by pack() in the adapter process, never by the supervisor. */
-export async function runHandler(queue: string, load: () => Promise<Processor>): Promise<void> {
+export async function runHandler(
+  queue: string, load: () => Promise<Processor<any, unknown, any>>, engine?: PlaywrightEngine,
+): Promise<void> {
   const inv = await readInvocation();
   if (inv.adapter !== queue) throw new Error('Processor queue mismatch');
   const payload = inv.payload as { name: string; data: unknown };
@@ -69,7 +76,7 @@ export async function runHandler(queue: string, load: () => Promise<Processor>):
     }
   }
 
-  const ctx: Context = {
+  const ctx: Context<Browser | ReturnType<typeof createBrowserClient>> = {
     fetch: bp.fetch,
     browser: createBrowserClient(bp),
     step(name, run) {
@@ -91,7 +98,15 @@ export async function runHandler(queue: string, load: () => Promise<Processor>):
     },
   };
 
+  let browser: Browser | undefined;
   try {
+    if (engine) {
+      const pw = await import('playwright-core');
+      const endpoint = await bp.browser({ op: 'connect' });
+      if (typeof endpoint !== 'string') throw new Error('Missing Playwright socket');
+      browser = await pw[engine].connect(endpoint, { timeout: 15000 });
+      ctx.browser = browser;
+    }
     const processJob = await load();
     if (typeof processJob !== 'function') throw new Error('The processor module must export a default function');
     const result = await processJob({
@@ -103,6 +118,7 @@ export async function runHandler(queue: string, load: () => Promise<Processor>):
     else if (error instanceof Held) process.exitCode = 2;
     else throw error;
   } finally {
+    await browser?.close().catch(() => {});
     await bp.close();
   }
 }

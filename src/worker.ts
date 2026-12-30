@@ -232,6 +232,9 @@ async function runAttempt(
   let killTimer: NodeJS.Timeout | undefined;
   let renewing: Promise<void> | undefined;
   let browser: ReturnType<NonNullable<RuntimeOptions['browserFactory']>> | undefined;
+  let workDir = '';
+  let noReplay = false;
+  const replayWarning = 'Playwright attempt interrupted. Check external actions before resubmitting.';
   let browserBusy = false;
   let browserClosed = false;
   function closeBrowser() {
@@ -299,8 +302,14 @@ async function runAttempt(
         // Do not record page content, URLs or arguments in the event log.
         await event('browser_request', {});
         if (!owned || browserClosed || signal.aborted) fenced();
-        browser ??= opts.browserFactory();
+        browser ??= opts.browserFactory(workDir);
         const result = await browser.request(req);
+        if (opts.preventBrowserReplay) {
+          // Persist before returning a connection to the processor. A takeover
+          // must see this even if we die before recording an attempt outcome.
+          await event('playwright_no_replay', { generation });
+          noReplay = true;
+        }
         if (!owned || browserClosed || signal.aborted) fenced();
         return result;
       } finally {
@@ -349,7 +358,19 @@ async function runAttempt(
         // The previous worker committed the only output but lost the terminal write.
         return (await store.complete(claim, steps[0]!.output)).ok;
       }
-      const workDir = offline ? '' : await mkdtemp(join(opts.workRoot, 'attempt-'));
+      if (generation > 1) {
+        // A previous attempt may have saved its final result before losing its lease.
+        if (opts.requireFinalStep && steps.at(-1)?.name === '$result') {
+          return (await store.complete(claim, steps.at(-1)!.output)).ok;
+        }
+        const prior = await opts.pool.query(
+          "select 1 from bp_events where job_id = $1 and kind = 'playwright_no_replay' limit 1", [job_id]);
+        if (prior.rows.length) {
+          await store.fail(claim, replayWarning, { retry: false });
+          return false;
+        }
+      }
+      workDir = offline ? '' : await mkdtemp(join(opts.workRoot, 'attempt-'));
       const controlSocket = join(workDir, 'control.sock');
       const invocation: AdapterInvocation = {
         job_id, tenant, adapter, payload, attempt, generation, resume_step,
@@ -403,12 +424,12 @@ async function runAttempt(
   }
   const failure = exit && !launchError ? exitFailure(exit) : `adapter launch failed: ${String(launchError)}`;
   if (failure) {
-    await store.fail(claim, failure, { retry: attempt < job.max_attempts });
+    await store.fail(claim, noReplay ? replayWarning : failure, { retry: !noReplay && attempt < job.max_attempts });
     return false;
   }
   const last = (await completedSteps()).at(-1);
   if (opts.requireFinalStep && last?.name !== '$result') {
-    await store.fail(claim, 'processor exited without a result checkpoint', { retry: attempt < job.max_attempts });
+    await store.fail(claim, noReplay ? replayWarning : 'processor exited without a result checkpoint', { retry: !noReplay && attempt < job.max_attempts });
     return false;
   }
   return (await store.complete(claim, last?.output ?? null)).ok;

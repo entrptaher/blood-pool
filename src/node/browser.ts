@@ -6,6 +6,7 @@ import { normalizeHost, parseAllowEntry } from '../sandbox/netpolicy.js';
 import { egressFetch } from '../sdk/egress.js';
 
 export interface BrowserOptions {
+  mode?: 'restricted';
   executablePath?: string;
   /** Exact, public HTTPS hostnames. Omit for static offline HTML only. */
   allowHosts?: readonly string[];
