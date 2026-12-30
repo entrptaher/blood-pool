@@ -233,10 +233,14 @@ const worker = new Worker('drafts', async (job, ctx) => {
   browser: {
     mode: 'playwright', trusted: true, allowReplay: true,
     sessionSockets: ['/run/private/primary.sock', '/run/private/standby.sock'],
+    sessionProbeTimeoutMs: 1000, // first reply per host
+    sessionTimeoutMs: 30000,    // one budget for all hosts and launches
   },
 });
 await worker.ready();
 ```
+
+**Tuning failover** · Both values above are defaults in milliseconds. Upgrade hosts first so that cold launches can signal startup. Set the first response deadline above your measured high-percentile tunnel and database round trip, including transient load. A slow reachable host can otherwise be skipped. The worker gives each launch a share of the remaining budget and skips silent hosts on the second pass. A rejected lease or malformed grant stops the attempt. With a single strict socket, only the total timeout applies. These deadlines end when the worker has a local socket. Job retry backoff, Playwright connection and restoring the page take additional time.
 
 **What happens on retry** · A worker checks for a surviving tab on every configured host before requesting a new one. If none answers, it tries hosts in order. PostgreSQL serializes the binding on the job row and rejects another grant for the same or an older generation. Each grant adds a `live_browser` event. Preserve the event history until the job ends.
 

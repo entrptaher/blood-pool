@@ -1,0 +1,7 @@
+{"event": "injected", "ms": 1798657136016, "value": "dc9a04c42dcef6a865642d02c4e389a2"}
+{"event": "applied", "ms": 1798657136192, "value": "dc9a04c42dcef6a865642d02c4e389a2", "traceLines": 5}
+{"event": "released", "ms": 1798657136238, "value": "dc9a04c42dcef6a865642d02c4e389a2", "freezeLine": 6, "traceLines": 7, "requested": true, "waitUs": 46345}
+{"event": "injected", "ms": 1798657136241, "value": "9e7dca7817e81a6bb901f6b9253a65a4"}
+{"event": "applied", "ms": 1798657136472, "value": "9e7dca7817e81a6bb901f6b9253a65a4", "traceLines": 7}
+{"event": "backupGone", "ms": 1798657136588, "standbyPid": 533308, "signal": "SIGKILL"}
+{"event": "withheld", "ms": 1798657142589, "value": "9e7dca7817e81a6bb901f6b9253a65a4", "reason": "COLO gate deadline expired; withhold result"}

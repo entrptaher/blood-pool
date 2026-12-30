@@ -104,3 +104,14 @@ Use the two compatible QEMU hosts described above, a RAM-only guest and private 
 4. Kill the dedicated source VM process without requesting a final snapshot. Verify the specific source PID is gone and cannot automatically restart. Only then send `cont` to the standby. Compare both console logs and delete private RAM files when done.
 
 An offline RAM image is **not a safe commit point for a live website**. A restored VM can issue an action again, and external connections may already be invalid. Production HA needs fencing, independent storage and an output-commit strategy. See [QEMU COLO](https://www.qemu.org/docs/master/system/qemu-colo.html) and [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html). The SDK does not manage hypervisor snapshots or automatically promote VMs.
+
+## Silent host latency
+
+How long does a retry wait if the preferred host accepts a socket and never replies? On dev-2, the median fell from **35.767 s to 1.777 s**. The old worker waited 5 s for the old tab, then 30 s for a new one on the same silent host. The new worker gives it one first-response deadline (default 1 s), skips it on the second pass and launches Chromium on the responsive host.
+
+| SDK | Trial 1 | Trial 2 | Trial 3 | Silent host probes per attempt |
+| --- | ---: | ---: | ---: | ---: |
+| [bf530e3](attach/baseline.jsonl) | 35.972 s | 35.506 s | 35.767 s | 2 |
+| [Bounded probes](attach/current.jsonl) | 1.998 s | 1.708 s | 1.777 s | 1 |
+
+Run [attach.mjs](attach.mjs) with `npm ci && npm run build && node bench/handoff/attach.mjs` on Linux. For the baseline, copy the same script into a clean checkout of bf530e3. We used Node 22.23.5, PGlite, Chromium 154 and local Unix sockets, baseline first. Each generation-two job had no previous browser binding. Each received exactly one new binding on the standby. The harness times the broker request through the local listening socket, including cold Chromium launch. It excludes lease expiry, queue delay, Playwright connection, network transit and page restoration. Other sandbox checks ran during part of the baseline. This small test describes one specific timeout path. See [configuration and limits](../../docs/node.md#browser-host-failover).

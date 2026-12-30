@@ -68,3 +68,39 @@ test('losing the backup blocks the next release', () => {
   assert.equal(gate.length, release.tick);
   assert.deepEqual(gate, source.slice(0,release.tick));
 });
+
+for (const name of ['latency-cross','latency-tls','latency-repeat']) {
+  test(name + ' recovers all twelve responses in the alternating checkpoint trial', () => {
+    const proof = evidence(dir(name));
+    const result = verifyColo(proof);
+    assert.equal(result.released, 12);
+    assert.equal(result.recoveredValues, 12);
+    assert.equal(result.periodic.n, 6);
+    assert.equal(result.requested.n, 6);
+    const release = proof.events[2];
+    release.requested = true;
+    assert.throws(() => verifyColo(proof));
+    release.requested = false;
+    release.waitUs = 100;
+    assert.throws(() => verifyColo(proof));
+  });
+}
+
+test('the live TLS trial withholds an applied input after the standby is killed', () => {
+  const rows = read('latency-loss','events.jsonl').trim().split('\n').map(row => JSON.parse(row));
+  assert.deepEqual(rows.map(r => r.event), ['injected','applied','released','injected','applied','backupGone','withheld']);
+  const [first, applied, release, next, pending, loss, blocked] = rows;
+  assert.equal(first.value, applied.value);
+  assert.equal(first.value, release.value);
+  assert.equal(next.value, pending.value);
+  assert.equal(next.value, blocked.value);
+  assert.notEqual(first.value, next.value);
+  assert.equal(loss.signal,'SIGKILL');
+  assert(pending.ms <= loss.ms && loss.ms <= blocked.ms);
+  assert.match(blocked.reason, /withhold/);
+  const source = read('latency-loss','source.log').trim().split('\n');
+  assert.equal(source.length, 2);
+  assert.equal(source[0].split(' ')[2], first.value);
+  assert.equal(source[1].split(' ')[2], next.value);
+  assert.equal(read('latency-loss','released.log').trim(), source[0]);
+});

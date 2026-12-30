@@ -121,7 +121,7 @@ export class Worker<Data = any, Result = unknown> {
           preventBrowserReplay: native && !native.allowReplay,
           liveSession: !!sessionSocket,
           browserFactory: browser ? (dir, claim) => {
-            if (sessionSocket) return createSessionBroker(sessionSocket, dir, claim);
+            if (sessionSocket) return createSessionBroker(sessionSocket, dir, claim, native);
             if (browser.mode === 'playwright') return createPlaywrightBroker(browser, dir);
             return createBrowserBroker(browser);
           } : undefined,

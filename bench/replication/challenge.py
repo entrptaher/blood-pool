@@ -8,7 +8,8 @@ import socket
 import sys
 import time
 
-from colo import confirm, fence, query, role_ok, trace, wait_for
+from colo import fence, query, role_ok, trace, wait_for
+from gate import OutputGate
 
 def record(event, **values):
     row = dict(event=event, ms=time.time_ns()//1000000, **values)
@@ -17,34 +18,48 @@ def record(event, **values):
         print(json.dumps(row), file=out, flush=True)
         os.fsync(out.fileno())
 
-def inject(unit):
+def inject(unit, compare, lose_backup=False):
     wait_for(lambda: len(trace()) >= 5, 180)
-    assert role_ok('primary')
-    with socket.socket(socket.AF_UNIX) as s, Path('evidence/released.log').open('x') as sink:
+    if not role_ok('primary'):
+        raise RuntimeError('COLO primary required')
+    # ABBA order reduces order bias. The last write is always speculative.
+    modes = [False, True, True, False] * 3 if compare else [True] * 3
+    with OutputGate() as gate, socket.socket(socket.AF_UNIX) as s, Path('evidence/released.log').open('x') as sink:
         s.connect('primary/input')
-        for index in range(4):
+        for index in range(len(modes) + 1):
             value = secrets.token_hex(16)
             s.sendall((value+'\n').encode())
             record('injected', value=value)
             pattern = re.compile(r'"(APPLIED [a-f0-9-]+ '+value+r')"')
             match = wait_for(lambda: pattern.search(Path('primary/serial').read_text(errors='replace')))
-            observed = len(trace())
+            started = time.monotonic_ns()
+            observed = gate.observe()
             record('applied', value=value, traceLines=observed)
-            if index == 3:
+            if lose_backup and index == 1:
+                pid = fence(unit.removesuffix('primary') + 'secondary', 'secondary')
+                record('backupGone', standbyPid=pid, signal='SIGKILL')
+                try:
+                    gate.confirm(observed, timeout=6, request=True)
+                except (TimeoutError, RuntimeError, OSError) as error:
+                    record('withheld', value=value, reason=str(error))
+                    break
+                raise AssertionError('Gate confirmed an input after standby failure')
+            if index == len(modes):
                 # Deliberately do not release this last, speculative action.
                 break
-            stop = confirm(observed, split=True, timeout=30)
+            stop = gate.confirm(observed, timeout=30, request=modes[index])
             print(match.group(1), file=sink, flush=True)
             os.fsync(sink.fileno())
-            record('released', value=value, freezeLine=stop, traceLines=len(trace()))
-        pid = fence(unit, 'primary')
-        record('fenced', sourcePid=pid, signal='SIGKILL', sourceGone=True)
+            record('released', value=value, freezeLine=stop, traceLines=gate.count,
+                   requested=modes[index], waitUs=(time.monotonic_ns()-started)//1000)
+        if not lose_backup:
+            pid = fence(unit, 'primary')
+            record('fenced', sourcePid=pid, signal='SIGKILL', sourceGone=True)
     Path('evidence/primary.trace').write_bytes(Path('primary/trace').read_bytes())
     serial = Path('primary/serial').read_text(errors='replace')
     Path('evidence/source.log').write_text('\n'.join(re.findall(r'"(APPLIED [^"]+)"',serial))+'\n')
 
-def promote():
-    event = json.load(sys.stdin)
+def promote(event):
     if event.get('event')!='fenced' or event.get('sourceGone') is not True or event.get('signal')!='SIGKILL':
         raise ValueError('No fence evidence')
     try:
@@ -68,8 +83,16 @@ def promote():
     record('observed')
 
 if __name__=='__main__':
-    Path('evidence').mkdir()
+    os.umask(0o077)
+    if sys.argv[1] == 'local-promote':
+        # Only accept the last event from this controller's fresh, private run.
+        rows = Path('evidence/events.jsonl').read_text().splitlines()
+        if sys.stdin.readline().strip() != rows[-1]:
+            raise ValueError('Wrong run')
+        promote(json.loads(rows[-1]))
+        sys.exit()
+    Path('evidence').mkdir(mode=0o700)
     if sys.argv[1]=='inject':
-        inject(sys.argv[2])
+        inject(sys.argv[2], '--compare' in sys.argv, '--lose-backup' in sys.argv)
     elif sys.argv[1]=='promote':
-        promote()
+        promote(json.load(sys.stdin))

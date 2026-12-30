@@ -25,6 +25,7 @@
     "worker": "node dist/cli.js worker",
     "api": "node dist/cli.js api",
     "verify:replication": "node --test bench/replication/verify.test.mjs bench/replication/verify-colo.test.mjs",
+    "test:replication": "npm run verify:replication && node --test bench/replication/stream.test.mjs && cd bench/replication && python3 -B -m unittest test_gate",
     "bench": "bash bench/run.sh",
     "prepack": "npm run build"
   },

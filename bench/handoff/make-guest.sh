@@ -2,6 +2,9 @@
 # Build a throwaway, offline guest on a Debian x86-64 test host.
 # Usage: bash make-guest.sh /path/to/vmlinuz /path/to/static-busybox [offline-fixture.html]
 set -euo pipefail
+# cpio assigns all guest files to root. The unprivileged guest browser
+# must be able to traverse /bin and execute the shell under a private host umask.
+umask 022
 : "${1:?kernel file required}" "${2:?static busybox required}"
 [[ ! -e guest && ! -e initrd && ! -e kernel ]] || { echo "Use an empty directory" >&2; exit 1; }
 mkdir -p guest/{bin,proc,sys,tmp,dev,etc,run,home,usr/lib,usr/share}

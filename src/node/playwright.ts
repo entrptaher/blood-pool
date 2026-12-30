@@ -19,6 +19,10 @@ export interface PlaywrightOptions {
   sessionSocket?: string;
   /** Ordered private hosts. Replacement creates a fresh page; the handler must restore saved data. */
   sessionSockets?: readonly string[];
+  /** Shared attachment deadline, including browser launch (default 30s). */
+  sessionTimeoutMs?: number;
+  /** Multi-host first response deadline (default 1s). */
+  sessionProbeTimeoutMs?: number;
   launchOptions?: Omit<ServerOptions, 'host' | 'port' | 'wsPath' | 'allowedHosts' | 'env' |
     'executablePath' | 'chromiumSandbox' | 'handleSIGINT' | 'handleSIGTERM' | 'handleSIGHUP'>;
 }
@@ -26,6 +30,14 @@ export interface PlaywrightOptions {
 export function validatePlaywright(options: PlaywrightOptions) {
   if (options.trusted !== true) throw new Error('Playwright requires explicit trusted: true');
   if (!['chromium', 'firefox', 'webkit'].includes(options.engine ?? 'chromium')) throw new Error('Invalid Playwright engine');
+  for (const field of ['sessionTimeoutMs', 'sessionProbeTimeoutMs'] as const) {
+    const ms = options[field];
+    if (ms === undefined) continue;
+    if (!Number.isSafeInteger(ms) || ms < 1 || ms > 2147483647 ||
+        (options.sessionSockets === undefined && (options.sessionSocket === undefined || field === 'sessionProbeTimeoutMs'))) {
+      throw new Error('Invalid live browser ' + field);
+    }
+  }
   if (options.sessionSockets !== undefined) {
     const paths = options.sessionSockets;
     if (options.sessionSocket !== undefined || !Array.isArray(paths) || paths.length < 2 ||

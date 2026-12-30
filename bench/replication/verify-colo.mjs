@@ -15,7 +15,9 @@ export function evidence(dir) {
 
 export function verifyColo({events, trace, source, witness, recovered}) {
   const injected = events[0].event === 'injected';
-  const times = [];
+  const comparison = injected && events.some(e => Object.hasOwn(e, 'requested'));
+  const rounds = comparison ? 12 : 3;
+  const times = [], periodic = [], requested = [];
   let cursor = 0, committed = 0, offset = 0, now = 0;
   function next(event) {
     const row = events[cursor++];
@@ -24,7 +26,7 @@ export function verifyColo({events, trace, source, witness, recovered}) {
     now = row.ms;
     return row;
   }
-  for (let round = 1; round <= 3; round++) {
+  for (let round = 1; round <= rounds; round++) {
     const command = injected && next('injected');
     const candidate = next(injected ? 'applied' : 'candidate');
     const release = next('released');
@@ -44,13 +46,20 @@ export function verifyColo({events, trace, source, witness, recovered}) {
     assert.equal(trace[release.freezeLine - 1], "colo_vm_state_change Change 'run' => 'stop'");
     assert.equal(trace[release.freezeLine], "colo_vm_state_change Change 'stop' => 'run'");
     offset = release.traceLines;
-    times.push(release.ms - candidate.ms);
+    const elapsed = release.ms - candidate.ms;
+    if (comparison) {
+      assert.equal(release.requested, [false, true, true, false][(round - 1) % 4]);
+      assert(Number.isSafeInteger(release.waitUs) && release.waitUs > 0);
+      assert(Math.abs(release.waitUs / 1000 - elapsed) < 100, 'inconsistent release timing');
+      (release.requested ? requested : periodic).push(release.waitUs / 1000);
+    }
+    times.push(elapsed);
   }
   if (injected) {
     const pending = next('injected');
     assert.equal(next('applied').value, pending.value);
-    assert.equal(source[3].split(' ')[2], pending.value);
-    assert.equal(source.length,4);
+    assert.equal(source[rounds].split(' ')[2], pending.value);
+    assert.equal(source.length,rounds + 1);
   }
   const fence = next('fenced');
   assert(fence.sourceGone === true && fence.signal === 'SIGKILL' && fence.sourcePid > 1);
@@ -90,6 +99,7 @@ export function verifyColo({events, trace, source, witness, recovered}) {
       assert.equal(id,page);
       assert.equal(field,heap,'unsaved form and JS array disagree');
       assert(history.length <= source.length);
+      assert.deepEqual(history, values.slice(0, history.length));
     } else {
       assert.equal(kind,'HISTORY');
       assert.equal(history.length,Number(id));
@@ -99,7 +109,12 @@ export function verifyColo({events, trace, source, witness, recovered}) {
     if (previous) assert.deepEqual(history.slice(0,previous.length),previous);
     previous = history;
   }
-  return {released:committed, lostReleased:0, observedOnPrimary:source.length,
+  function stats(samples) {
+    const sorted = samples.toSorted((a,b) => a-b);
+    return { n: sorted.length, medianMs: (sorted[2] + sorted[3]) / 2, maxMs: sorted.at(-1) };
+  }
+  return { ...(comparison ? { periodic: stats(periodic), requested: stats(requested) } : {}),
+    released:committed, lostReleased:0, observedOnPrimary:source.length,
     unacknowledged:source.length-committed, recoveredValues:previous.length,
     releaseWaitMs:times, fenceToPromotionMs:promotion.ms-fence.ms};
 }

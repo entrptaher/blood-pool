@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { chmod, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { connect, createServer, type Socket } from 'node:net';
+import { Transform } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { BrowserContext } from 'playwright-core';
@@ -21,7 +22,7 @@ export interface BrowserHostOptions {
   recovery?: 'checkpoint';
 }
 
-type Ticket = { id: string; owner: string; generation: number; action?: 'resume' | 'recover' };
+type Ticket = { id: string; owner: string; generation: number; progress?: boolean; action?: 'resume' | 'recover' };
 type Binding = { identity: string; generation?: number; checkpoint?: boolean };
 type Session = {
   identity: string;
@@ -36,16 +37,22 @@ type Session = {
   check?: Promise<void>;
 };
 
-// The only message before the WebSocket stream is a small JSON line in each
-// direction. The adapter never sees the database credentials or claim ticket.
+// One ticket and a bounded line response. Multi-host workers also accept a
+// single startup notification before the endpoint. Older clients do not request it.
+class Unavailable extends Error {}
+class Refused extends Error {}
 function line(socket: Socket): Promise<string> {
   return new Promise((resolve, reject) => {
     let header = '';
-    const end = () => { cleanup(); reject(new Error('Browser host disconnected')); };
+    const end = () => { cleanup(); reject(new Unavailable('Browser host disconnected')); };
     const read = (data: Buffer) => {
       const offset = data.indexOf(10);
       header += data.subarray(0, offset < 0 ? data.length : offset).toString('ascii');
-      if (header.length > 2048) return end();
+      if (header.length > 2048) {
+        cleanup();
+        reject(new Refused('Invalid browser host header'));
+        return;
+      }
       if (offset < 0) return;
       socket.pause();
       cleanup();
@@ -58,18 +65,48 @@ function line(socket: Socket): Promise<string> {
     }
     socket.on('data', read);
     socket.once('close', end);
+    socket.resume();
   });
 }
 
-function pair(a: Socket, b: Socket) {
-  a.once('close', () => b.destroy());
-  b.once('close', () => a.destroy());
-  a.on('error', () => a.destroy());
-  b.on('error', () => b.destroy());
-  a.pipe(b).pipe(a);
+function pair(a: Socket, b: Socket, authorized?: () => boolean) {
+  const revoke = () => { a.destroy(); b.destroy(); };
+  for (const stream of [a, b]) {
+    stream.once('end', revoke);
+    stream.once('close', revoke);
+    stream.on('error', revoke);
+  }
+  if (!authorized) {
+    a.pipe(b).pipe(a);
+    return;
+  }
+  // A delayed event loop can process a data callback before the expiry timer.
+  // Check at forwarding time too. This cannot undo a command already in Chromium.
+  const guard = () => new Transform({
+    transform(chunk, _encoding, done) {
+      if (!authorized()) { revoke(); done(); }
+      else done(null, chunk);
+    },
+  });
+  a.pipe(guard()).pipe(b);
+  b.pipe(guard()).pipe(a);
 }
 
-export function createSessionBroker(socketPath: string | readonly string[], workDir: string, claim: Claim) {
+// Absolute deadlines, including any partial line. A drip of bytes must not
+// reset the clock. Responses received after expiry cannot establish a grant.
+async function responseUntil(socket: Socket, deadline: number) {
+  const timer = setTimeout(() => socket.destroy(), Math.max(1, deadline - performance.now()));
+  try {
+    const response = await line(socket);
+    if (performance.now() >= deadline) throw new Unavailable('Browser host timed out');
+    return response;
+  } finally { clearTimeout(timer); }
+}
+
+export function createSessionBroker(socketPath: string | readonly string[], workDir: string, claim: Claim,
+  { sessionTimeoutMs = 30000, sessionProbeTimeoutMs = 1000 }: {
+    sessionTimeoutMs?: number; sessionProbeTimeoutMs?: number;
+  } = {}) {
   let host: Socket | undefined;
   let client: Socket | undefined;
   let closed = false;
@@ -83,29 +120,64 @@ export function createSessionBroker(socketPath: string | readonly string[], work
       if (closed || host || (req as {op?: string} | null)?.op !== 'connect') throw new Error('Expected one live connection');
       const single = typeof socketPath === 'string';
       const paths = single ? [socketPath] : socketPath;
-      // Always try to keep the live tab first, including on a standby that
-      // recovered an earlier attempt. Only the second pass may allocate.
+      const deadline = performance.now() + sessionTimeoutMs;
+      const unreachable = new Set<string>();
+      // Keep grant attempts sequential. Never race a recover request against
+      // an unfinished attempt to reattach to the original Chromium process.
       const passes: Ticket['action'][] = single ? [undefined] : claim.generation > 1
         ? ['resume', 'recover'] : ['recover'];
       for (const action of passes) {
-        for (const path of paths) {
+        for (const [index, path] of paths.entries()) {
           if (closed) throw new Error('Browser session closed');
+          if (unreachable.has(path)) continue;
+          const now = performance.now();
+          if (now >= deadline) throw new Unavailable('Browser session deadline exceeded');
           const candidate = host = connect(path);
           candidate.on('error', () => candidate.destroy());
-          candidate.setTimeout(action === 'resume' ? 5000 : 30000, () => candidate.destroy());
-          const ticket: Ticket = { id: claim.job.job_id, owner: claim.worker_id, generation: claim.generation, action };
+          const ticket: Ticket = {
+            id: claim.job.job_id, owner: claim.worker_id, generation: claim.generation, action,
+            progress: single ? undefined : true,
+          };
           candidate.write(JSON.stringify(ticket) + '\n');
-          const response = await line(candidate).catch(() => '');
-          candidate.setTimeout(0);
-          const [endpoint, state] = response.split(' ');
-          if (!closed && endpoint && /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(endpoint) &&
-              (single ? !state : ['created', 'resumed', 'recovered'].includes(state ?? ''))) {
+          let response: string;
+          try {
+            const budget = (deadline - now) / (paths.length - index);
+            response = await responseUntil(candidate, single ? deadline :
+              now + Math.min(sessionProbeTimeoutMs, budget));
+            if (action === 'recover' && response === 'starting') {
+              // Limit cold starts to the remaining fair share so a wedged
+              // launcher cannot monopolize the whole attachment budget.
+              response = await responseUntil(candidate, now + budget);
+            }
+          } catch (error) {
+            candidate.destroy();
+            if (!(error instanceof Unavailable)) throw error;
+            unreachable.add(path);
+            continue;
+          }
+          if (response === 'unavailable' || (response === 'missing' && action === 'resume')) {
+            candidate.destroy();
+            if (response === 'unavailable') unreachable.add(path);
+            continue;
+          }
+          const [endpoint, state, extra] = response.split(' ');
+          if (closed || candidate.destroyed || !endpoint || !/^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(endpoint) ||
+              extra !== undefined || (single ? state !== undefined : !['created', 'resumed', 'recovered'].includes(state ?? '')) ||
+              (action === 'resume' && state !== 'resumed')) {
+            candidate.destroy();
+            throw new Refused('Browser lease rejected or invalid host response');
+          }
+          try {
             server.listen(join(workDir, 'live.sock'));
             await once(server, 'listening');
-            const url = 'ws+unix:///work/live.sock:' + endpoint;
-            return single ? url : { endpoint: url, state };
+            if (closed || candidate.destroyed || performance.now() >= deadline) throw new Unavailable('Browser connection expired');
+          } catch (error) {
+            candidate.destroy();
+            if (server.listening) server.close();
+            throw error;
           }
-          candidate.destroy();
+          const url = 'ws+unix:///work/live.sock:' + endpoint;
+          return single ? url : { endpoint: url, state };
         }
       }
       throw new Error('Live browser unavailable or lease rejected');
@@ -179,6 +251,9 @@ async function bind(pool: Pool, queue: string, t: Ticket, identity: string, exis
     if (prior && (!!prior.checkpoint !== checkpoint || (prior.generation ?? 0) >= t.generation)) {
       throw new Error('Invalid recovery policy or stale generation');
     }
+    // An older, partitioned host can reappear before its idle sweep. Its
+    // browser is obsolete, but a newer binding can still be live elsewhere.
+    if (existing && checkpoint && replaced) throw new Unavailable('Browser superseded');
     if (existing && (!prior || replaced)) throw new Error('Browser superseded');
     if (!existing && prior && t.action !== 'recover') throw new Error('Original browser lost');
     if (!prior || checkpoint) {
@@ -220,35 +295,46 @@ export async function startBrowserHost(options: BrowserHostOptions) {
   }
 
   async function accept(client: Socket) {
-    const t: Ticket = JSON.parse(await line(client));
+    const t: Ticket = JSON.parse(await responseUntil(client, performance.now() + 30000));
+    // Keep reading FIN while authorization or a launch is pending. A client
+    // cannot start the WebSocket handshake until it has received the endpoint.
+    const cancel = () => client.destroy();
+    client.once('data', cancel);
+    client.once('end', cancel);
+    client.resume();
     if (!t || typeof t.id !== 'string' || typeof t.owner !== 'string' || !Number.isSafeInteger(t.generation)
         || stopping || busy.has(t.id)) throw new Error('Invalid or concurrent attachment');
     if (checkpoint ? t.action !== 'resume' && t.action !== 'recover' : t.action !== undefined) {
       throw new Error('Browser host and worker recovery policies must match');
-    }
-    if (t.action === 'resume' && !sessions.has(t.id)) {
-      client.end('missing\n');
-      return;
     }
     busy.add(t.id);
     let s = sessions.get(t.id);
     try {
       if (s && s.generation >= t.generation) throw new Error('Stale generation');
       await authorize(pool, queue, t);
+      if (client.destroyed || stopping) throw new Error('Attachment cancelled');
+      if (!s && t.action === 'resume') {
+        client.end('missing\n');
+        return;
+      }
       const existing = !!s;
       if (!s) {
         const prior = (await pool.query<{ detail: Binding }>(latestBinding, [t.id])).rows[0]?.detail;
         if (prior && (!checkpoint || !prior.checkpoint || !prior.generation || prior.generation >= t.generation)) {
           throw new Error('Original browser lost or already assigned');
         }
-        if (sessions.size + launching >= maxSessions) throw new Error('Browser capacity reached');
+        if (sessions.size + launching >= maxSessions) throw new Unavailable('Browser capacity reached');
+        if (client.destroyed || stopping) throw new Error('Attachment cancelled');
+        if (t.progress === true) client.write('starting\n');
         launching++;
         try { s = await launch(options.executablePath ?? '/usr/bin/chromium'); }
+        catch (cause) { throw new Unavailable('Chromium failed to start', { cause }); }
         finally { launching--; }
         sessions.set(t.id, s);
         const created = s;
         s.context.once('close', () => { void retire(t.id, created).catch(console.error); });
       }
+      if (client.destroyed || stopping) throw new Error('Attachment cancelled');
       const session = s;
       const grant = await bind(pool, queue, t, session.identity, existing);
       const ms = remaining(grant.ms, grant.start);
@@ -259,18 +345,24 @@ export async function startBrowserHost(options: BrowserHostOptions) {
       session.generation = t.generation;
       client.setTimeout(0);
       // The watchdog closes the pipe even if the next database check hangs.
-      let expiry = setTimeout(() => client.destroy(), Math.min(ms, 2147483647));
+      let expires = performance.now() + ms;
+      const valid = () => !stopping && session.client === client && !client.destroyed && performance.now() < expires;
+      const revoke = () => { client.destroy(); upstream.destroy(); };
+      const upstream = connect(session.port, '127.0.0.1');
+      session.upstream = upstream;
+      let expiry = setTimeout(revoke, Math.min(ms, 2147483647));
       let checking = false;
       const watchdog = setInterval(async () => {
-        if (checking || client.destroyed) return;
+        if (!valid()) return revoke();
+        if (checking) return;
         checking = true;
         try {
           const left = await authorize(pool, queue, t);
-          if (!client.destroyed) {
-            clearTimeout(expiry);
-            expiry = setTimeout(() => client.destroy(), Math.min(left, 2147483647));
-          }
-        } catch { client.destroy(); }
+          if (!valid()) return revoke();
+          expires = performance.now() + left;
+          clearTimeout(expiry);
+          expiry = setTimeout(revoke, Math.min(left, 2147483647));
+        } catch { revoke(); }
         finally { checking = false; }
       }, Math.max(50, Math.min(1000, ms / 3)));
       client.once('close', () => {
@@ -281,10 +373,10 @@ export async function startBrowserHost(options: BrowserHostOptions) {
           session.idleSince = Date.now();
         }
       });
-      const upstream = connect(session.port, '127.0.0.1');
-      session.upstream = upstream;
+      client.off('data', cancel);
+      client.off('end', cancel);
       client.write(session.path + (checkpoint ? ' ' + grant.state : '') + '\n');
-      pair(client, upstream);
+      pair(client, upstream, valid);
     } catch (err) {
       if (s && !s.generation) await retire(t.id, s);
       throw err;
@@ -297,7 +389,7 @@ export async function startBrowserHost(options: BrowserHostOptions) {
     client.on('error', () => client.destroy());
     client.setTimeout(30000, () => client.destroy());
     const task = accept(client).catch(error => {
-      if (!client.destroyed) client.end('rejected\n', () => client.destroy());
+      if (!client.destroyed) client.end(error instanceof Unavailable ? 'unavailable\n' : 'rejected\n', () => client.destroy());
       if (error instanceof Error && error.message !== 'Browser host disconnected') {
         console.warn('Live browser connection rejected:', error.message);
       }

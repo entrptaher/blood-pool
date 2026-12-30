@@ -82,7 +82,9 @@ Run `npm run demo:handoff` on a Linux sandbox host with Chromium. [The demo](exa
 
 [Deploy the browser host](docs/node.md#live-chromium-handoff) · [Two-server tests](bench/handoff/README.md) · [Experimental VM replication](bench/replication/README.md)
 
-In two offline Chromium tests, a standby retained **6 of 6 acknowledged inputs**. Both later unacknowledged inputs rolled back. This VM experiment runs separately from the SDK. Verify the saved evidence with `npm run verify:replication`.
+**Silent browser host?** In a [local cold-start benchmark](bench/handoff/README.md#silent-host-latency), the SDK cut median attachment time from 35.77 s to 1.78 s. [Tune the deadlines](docs/node.md#browser-host-failover) for your network.
+
+**VM experiment** · In [three offline Chromium latency trials](bench/replication/README.md#checkpoint-latency), standbys retained 36 of 36 acknowledged inputs. All three later unacknowledged inputs rolled back. This runs separately from the SDK. Check the logs with `npm run verify:replication`.
 
 ## How recovery works
 
