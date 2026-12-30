@@ -1,0 +1,177 @@
+adapter	phase	tag	mode	published_status	published_verdict	measured_status	measured_verdict	same	note
+fsq	crash	clean	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+fsq	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+fsq	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_effect_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+fsq	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+fsq	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+fsq	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+fsq	takeover	takeover-after	no-dedupe	ok	PASS	ok	PASS	yes	
+fsq	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+fsq	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+naive	crash	clean	dedupe	-	PASS	-	PASS	yes	
+naive	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+naive	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+naive	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+naive	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+naive	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+naive	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+naive	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+naive	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+naive	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+naive	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+naive	crash	lostack	no-dedupe	-	FAIL	-	FAIL	yes	
+naive	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+naive	takeover	takeover-after	no-dedupe	ok	FAIL	ok	FAIL	yes	
+naive	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+naive	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+pgboss	crash	clean	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+pgboss	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+pgboss	crash	after_output_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+pgboss	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+pgboss	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+pgboss	takeover	takeover-after	no-dedupe	ok	FAIL	ok	FAIL	yes	
+pgboss	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+pgboss	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+pgboss_intent	crash	clean	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_effect_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+pgboss_intent	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+pgboss_intent	takeover	takeover-after	no-dedupe	ok	PASS	ok	PASS	yes	
+pgboss_intent	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+pgboss_intent	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+bullmq	crash	clean	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+bullmq	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+bullmq	crash	after_output_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+bullmq	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+bullmq	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+bullmq	takeover	takeover-after	no-dedupe	ok	FAIL	ok	FAIL	yes	
+bullmq	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+bullmq	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+river	crash	clean	dedupe	-	PASS	-	PASS	yes	
+river	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+river	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+river	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+river	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+river	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+river	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+river	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+river	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+river	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+river	crash	after_output_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+river	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+river	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+river	takeover	takeover-after	no-dedupe	ok	FAIL	ok	FAIL	yes	
+river	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+river	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+dbos	crash	clean	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+dbos	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+dbos	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+dbos	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+dbos	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+dbos	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+dbos	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+dbos	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+dbos	takeover	takeover-after	no-dedupe	ok	FAIL	ok	FAIL	yes	
+dbos	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+dbos	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+bpmin	crash	clean	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_effect_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+bpmin	takeover	takeover-after	dedupe	invalid	PASS	invalid	PASS	yes	
+bpmin	takeover	takeover-after	no-dedupe	invalid	PASS	invalid	PASS	yes	
+bpmin	takeover	takeover-before	dedupe	invalid	PASS	invalid	PASS	yes	
+bpmin	takeover	takeover-before	no-dedupe	invalid	PASS	invalid	PASS	yes	
+bloodjobs	crash	clean	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_claim	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	mid_work	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_effect_before_ack	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_output_before_ack	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_claim	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	mid_work	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_effect_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	after_output_before_ack	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+bloodjobs	takeover	takeover-after	dedupe	ok	PASS	ok	PASS	yes	
+bloodjobs	takeover	takeover-after	no-dedupe	ok	PASS	ok	PASS	yes	
+bloodjobs	takeover	takeover-before	dedupe	ok	PASS	ok	PASS	yes	
+bloodjobs	takeover	takeover-before	no-dedupe	ok	FAIL	ok	FAIL	yes	
+varmq	crash	clean	dedupe	-	PASS	-	PASS	yes	
+varmq	crash	after_claim	dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	mid_work	dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	after_effect_before_ack	dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	after_output_before_ack	dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	lostack	dedupe	-	PASS	-	PASS	yes	
+varmq	crash	clean	no-dedupe	-	PASS	-	PASS	yes	
+varmq	crash	after_claim	no-dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	mid_work	no-dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	after_effect_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	after_output_before_ack	no-dedupe	-	FAIL	-	FAIL	yes	
+varmq	crash	lostack	no-dedupe	-	PASS	-	PASS	yes	
+varmq	takeover	takeover-after	dedupe	absent	-	invalid	PASS	n/a	no published baseline for this cell
+varmq	takeover	takeover-after	no-dedupe	absent	-	invalid	PASS	n/a	no published baseline for this cell
+varmq	takeover	takeover-before	dedupe	absent	-	invalid	PASS	n/a	no published baseline for this cell
+varmq	takeover	takeover-before	no-dedupe	absent	-	invalid	PASS	n/a	no published baseline for this cell
+bp	crash	clean	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_claim	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	mid_work	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_effect_before_ack	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_output_before_ack	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	lostack	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	clean	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_claim	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	mid_work	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_effect_before_ack	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	after_output_before_ack	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	crash	lostack	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	takeover	takeover-after	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	takeover	takeover-after	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	takeover	takeover-before	dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet
+bp	takeover	takeover-before	no-dedupe	absent	-	slot-empty	-	n/a	documented slot, no adapter executable yet

@@ -1,0 +1,13 @@
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bp	bp-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bp	bp-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp	bp-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp	bp-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp	bp-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp	bp-lostack-dedupe	lostack	dedupe	none	PASS	60	52	8	0	60	0	-
+bp	bp-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bp	bp-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp	bp-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp	bp-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp	bp-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp	bp-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	52	8	0	60	0	-

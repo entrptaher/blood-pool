@@ -1,0 +1,174 @@
+10:27:46 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:27:46 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:27:46 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:27:46 [    INFO] (dbos:_datasource_migration.py:191) Applying DBOS datasource schema migration 1
+10:27:46 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:27:46 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:27:46 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:27:46 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:27:46 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 1
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 2
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 3
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 4
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 5
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 6
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 7
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 8
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 9
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 10
+10:27:46 [    INFO] (dbos:_migration.py:293) Migration 10 skipped, primary key already exists
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 11
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 12
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 13
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 14
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 15
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 16
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 17
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 18
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 19
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 20
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 21
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 22
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 23
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 24
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 25
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 26
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 27
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 28
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 29
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 30
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 31
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 32
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 33
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 34
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 35
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 36
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 37
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 38
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 39
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 40
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 41
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 42
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 43
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 44
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 45
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 46
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 47
+10:27:46 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 100
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 101
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 102
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 103
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 104
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 105
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 106
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 107
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 108
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 109
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 110
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 111
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 112
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 113
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 114
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 115
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 116
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 117
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 118
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 119
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 120
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 121
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 122
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 123
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 124
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 125
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 126
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 127
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 128
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 129
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 130
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 131
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 132
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 133
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 134
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 135
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 136
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 137
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 138
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 139
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 140
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 141
+10:27:47 [    INFO] (dbos:_migration.py:260) Applying DBOS system database schema migration 142
+10:27:47 [    INFO] (dbos:_dbos.py:1238) No workflows to recover from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:27:47 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:27:47 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:27:47 [    INFO] (dbos:_queue.py:1052) Listening to 0 queues:
+10:27:47 [    INFO] (dbos:_dbos.py:1714) Registered and listening to new queue:
+10:27:47 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+10:27:47 [    INFO] (dbos:_queue.py:990) Stopping queue manager, joining all worker threads...
+10:27:47 [    INFO] (dbos:_dbos.py:885) DBOS successfully shut down
+submitted 60
+10:27:48 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:27:48 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:27:48 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:27:48 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:27:48 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:27:48 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:27:48 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:27:48 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:27:48 [    INFO] (dbos:_dbos.py:1238) No workflows to recover from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:27:48 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:27:48 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:27:48 [    INFO] (dbos:_queue.py:1052) Listening to 1 queues:
+10:27:48 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+worker fault='after_output_before_ack' exit=137
+10:27:54 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:27:54 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:27:54 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:27:54 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:27:54 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:27:54 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:27:54 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:27:54 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:27:54 [    INFO] (dbos:_dbos.py:1234) Recovering 1 workflows from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:27:54 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:27:54 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:27:54 [    INFO] (dbos:_queue.py:1052) Listening to 1 queues:
+10:27:54 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+10:27:59 [    INFO] (dbos:_queue.py:990) Stopping queue manager, joining all worker threads...
+10:27:59 [    INFO] (dbos:_dbos.py:885) DBOS successfully shut down
+worker drained
+recover pass after 5s exit=0
+10:28:14 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:28:14 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:28:14 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:28:14 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:28:14 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:28:14 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:28:14 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:28:14 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:28:14 [    INFO] (dbos:_dbos.py:1238) No workflows to recover from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:28:14 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:28:14 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:28:14 [    INFO] (dbos:_queue.py:1052) Listening to 1 queues:
+10:28:14 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+10:28:14 [    INFO] (dbos:_queue.py:990) Stopping queue manager, joining all worker threads...
+10:28:14 [    INFO] (dbos:_dbos.py:885) DBOS successfully shut down
+worker drained
+recover pass after 15s exit=0
+10:28:45 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:28:45 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:28:45 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:28:45 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:28:45 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:28:45 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:28:45 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:28:45 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:28:45 [    INFO] (dbos:_dbos.py:1238) No workflows to recover from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:28:45 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:28:45 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:28:45 [    INFO] (dbos:_queue.py:1052) Listening to 1 queues:
+10:28:45 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+10:28:45 [    INFO] (dbos:_queue.py:990) Stopping queue manager, joining all worker threads...
+10:28:45 [    INFO] (dbos:_dbos.py:885) DBOS successfully shut down
+worker drained
+recover pass after 30s exit=0

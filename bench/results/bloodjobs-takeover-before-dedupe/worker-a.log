@@ -1,0 +1,4 @@
+reset store=/data/workspace/bp-bench/port/state/bloodjobs
+submitted 60 jobs from /data/workspace/bp-bench/data/manifest-60.json
+job j000001 attempt=1 completed
+worker drained claimed=1 fault_hits=0

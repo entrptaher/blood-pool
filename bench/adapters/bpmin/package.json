@@ -1,0 +1,10 @@
+{
+  "name": "bpmin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "bpmin: the design this project would build, measured as a CommonJS Node program",
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "type": "commonjs"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "echo",
+  "version": "1.0.0",
+  "command": ["node", "adapters/echo/adapter.mjs"],
+  "trust": "untrusted",
+  "resources": { "timeout_ms": 30000, "memory_bytes": 134217728, "pids": 32 },
+  "egress": [],
+  "destinations": { "echo": {} },
+  "stop": { "signal": "SIGTERM", "grace_ms": 2000 }
+}

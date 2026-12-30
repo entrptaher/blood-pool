@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const { BP_FAULT, BP_FAULT_AFTER = '1', BP_RECEIVER_URL = 'http://127.0.0.1:8099',
+  BP_LEASE_MS = '20000', BP_OUT = '/data/workspace/bp-bench/stores/pgboss' } = process.env;
+const cmd = process.argv[2];
+const queueName = 'gharchive-enrich';
+mkdirSync(BP_OUT, { recursive: true });
+let hits = 0;
+function fault(name) {
+  if (BP_FAULT === name && ++hits === Number(BP_FAULT_AFTER)) process.kill(process.pid, 'SIGKILL');
+}
+function ledger(file, row) {
+  appendFileSync(join(BP_OUT, file), JSON.stringify({ ts: Date.now(), ...row }) + '\n');
+}
+function log(job, phase, error) {
+  ledger('attempts.jsonl', { job_id: job.data.job_id, attempt: job.retryCount + 1, phase, error: error?.message });
+}
+function canonical(bytes) {
+  let total = 0;
+  const counts = new Map();
+  for (const line of bytes.toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    total++;
+    let type;
+    try { type = JSON.parse(line).type; } catch { continue; }
+    if (typeof type === 'string') counts.set(type, (counts.get(type) || 0) + 1);
+  }
+  const keys = [...counts.keys()].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return 'total=' + total + ';' + keys.map(k => k + '=' + counts.get(k) + ';').join('');
+}
+async function request(path, options) {
+  const res = await fetch(BP_RECEIVER_URL + path, { signal: AbortSignal.timeout(5000), ...options });
+  if (!res.ok) throw new Error('status ' + res.status);
+  return res.json();
+}
+async function processJob(job, token) {
+  log(job, 'claimed');
+  fault('after_claim');
+  const { job_id, input_uri, input_sha256, effect_key } = job.data;
+  const bytes = readFileSync(input_uri.replace(/^file:\/\//, ''));
+  if (createHash('sha256').update(bytes).digest('hex') !== input_sha256) {
+    const row = { job_id, state: 'failed_permanent', digest: null };
+    await store(job, token, row);
+    return row;
+  }
+  const body = JSON.stringify({ effect_key, job_id, canonical: canonical(bytes) });
+  fault('mid_work');
+  // Reconcile only a POST whose response this attempt actually lost.
+  // On redelivery, neither the output nor any prior attempt is consulted.
+  let result;
+  try {
+    result = await request('/effect', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  } catch (err) {
+    const query = await request('/effect?key=' + encodeURIComponent(effect_key)).catch(() => null);
+    if (!query) {
+      const row = { job_id, state: 'held', digest: null };
+      await store(job, token, row);
+      return row;
+    }
+    if (!query.found) throw err; // let the queue retry
+    result = query;
+  }
+  fault('after_effect_before_ack');
+  const row = { job_id, state: 'completed', digest: result.digest };
+  await store(job, token, row);
+  fault('after_output_before_ack');
+  return row;
+}
+
+async function main() {
+  if (cmd === 'reset') await reset();
+  else if (cmd === 'submit') {
+    const manifest = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+    for (const data of manifest) {
+      await submit(data);
+      ledger('submissions.jsonl', { job_id: data.job_id, effect_key: data.effect_key });
+    }
+    console.log('submitted', manifest.length);
+  } else if (cmd === 'worker') {
+    await drain();
+    console.log('worker drained');
+  } else if (cmd === 'dump') {
+    for (const row of await dump()) console.log(JSON.stringify(row));
+  } else throw new Error('usage: adapter reset|submit <manifest>|worker|dump');
+}
+
+import { PgBoss } from 'pg-boss';
+
+const url = new URL(process.env.BP_PG_URL || 'postgres://bp:bp@127.0.0.1:5432/bp_pgboss');
+url.pathname = '/bp_pgboss';
+const boss = new PgBoss({ connectionString: url.href, schedule: false, supervise: false,
+  monitorIntervalSeconds: 1, superviseIntervalSeconds: 1 });
+boss.on('error', err => console.error(err));
+const sql = (text, params) => boss.getDb().executeSql(text, params);
+
+async function reset() {
+  await boss.createQueue(queueName);
+  await boss.deleteAllJobs(queueName);
+  await sql('CREATE TABLE IF NOT EXISTS outputs (id uuid PRIMARY KEY, state text NOT NULL, digest text)');
+  await sql('TRUNCATE outputs');
+}
+async function submit(data) {
+  const id = await boss.send(queueName, data, {
+    expireInSeconds: Math.ceil(Number(BP_LEASE_MS) / 1000), retryLimit: 2, retryDelay: 0
+  });
+  if (!id) throw new Error('enqueue failed for ' + data.job_id);
+}
+async function store(job, token, row) {
+  // Lock the claimed attempt through the output write, independently of the later ack.
+  const { rows } = await sql(`
+    WITH owned AS (
+      SELECT id FROM pgboss.job WHERE name = $1 AND id = $2 AND state = 'active'
+        AND retry_count = $3 AND started_on + expire_seconds * interval '1 second' > clock_timestamp()
+      FOR UPDATE
+    )
+    INSERT INTO outputs (id, state, digest) SELECT id, $4, $5 FROM owned
+    ON CONFLICT (id) DO UPDATE SET state = excluded.state, digest = excluded.digest
+    RETURNING id`, [queueName, job.id, token, row.state, row.digest]);
+  if (!rows.length) throw new Error('lost claim on ' + job.id);
+}
+async function drain() {
+  // Run pg-boss expiry once per short-lived worker, including the recovery passes.
+  await boss.supervise(queueName);
+  for (;;) {
+    const [job] = await boss.fetch(queueName);
+    if (!job) break;
+    let row;
+    try {
+      row = await processJob(job, job.retryCount);
+    } catch (err) {
+      log(job, 'error', err);
+      await boss.fail(queueName, job, err);
+      continue;
+    }
+    const ack = await boss.complete(queueName, job, row);
+    if (!ack.affected) throw new Error('lost claim before ack ' + job.id);
+    log(job, row.state);
+  }
+}
+async function dump() {
+  const { rows } = await sql(`
+    SELECT j.data->>'job_id' AS job_id,
+      coalesce(o.state, CASE j.state WHEN 'active' THEN 'running' WHEN 'failed' THEN 'failed_permanent'
+        WHEN 'completed' THEN 'completed' ELSE 'pending' END) AS state, o.digest
+    FROM pgboss.job j LEFT JOIN outputs o USING (id) WHERE j.name = $1 ORDER BY job_id`, [queueName]);
+  return rows;
+}
+await boss.start();
+try { await main(); } finally { await boss.stop(); }
+

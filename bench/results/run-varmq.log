@@ -1,0 +1,40 @@
+=== varmq varmq commit e7af64a (Go 1.27) 2026-12-30T10:38:49Z
+adapter=varmq version=varmq commit e7af64a (Go 1.27) port=8109 manifest=/data/workspace/bp-bench/data/manifest-60.json
+varmq-clean-dedupe rc=0 varmq	varmq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+varmq-after_claim-dedupe rc=1 varmq	varmq-after_claim-dedupe	after_claim	dedupe	after_claim	FAIL	60	0	0	0	0	0	stalled
+varmq-mid_work-dedupe rc=1 varmq	varmq-mid_work-dedupe	mid_work	dedupe	mid_work	FAIL	60	0	0	0	0	0	stalled
+varmq-after_effect_before_ack-dedupe rc=1 varmq	varmq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	FAIL	60	0	0	0	1	0	stalled|orphan_effect
+varmq-after_output_before_ack-dedupe rc=1 varmq	varmq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	FAIL	60	1	0	0	1	0	stalled
+varmq-lostack-dedupe rc=0 varmq	varmq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+varmq-clean-no-dedupe rc=0 varmq	varmq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+varmq-after_claim-no-dedupe rc=1 varmq	varmq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	FAIL	60	0	0	0	0	0	stalled
+varmq-mid_work-no-dedupe rc=1 varmq	varmq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	FAIL	60	0	0	0	0	0	stalled
+varmq-after_effect_before_ack-no-dedupe rc=1 varmq	varmq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	0	0	0	1	0	stalled|orphan_effect
+varmq-after_output_before_ack-no-dedupe rc=1 varmq	varmq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	1	0	0	1	0	stalled
+varmq-lostack-no-dedupe rc=0 varmq	varmq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-varmq.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+varmq	varmq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+varmq	varmq-after_claim-dedupe	after_claim	dedupe	after_claim	FAIL	60	0	0	0	0	0	stalled
+varmq	varmq-mid_work-dedupe	mid_work	dedupe	mid_work	FAIL	60	0	0	0	0	0	stalled
+varmq	varmq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	FAIL	60	0	0	0	1	0	stalled|orphan_effect
+varmq	varmq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	FAIL	60	1	0	0	1	0	stalled
+varmq	varmq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+varmq	varmq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+varmq	varmq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	FAIL	60	0	0	0	0	0	stalled
+varmq	varmq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	FAIL	60	0	0	0	0	0	stalled
+varmq	varmq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	0	0	0	1	0	stalled|orphan_effect
+varmq	varmq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	1	0	0	1	0	stalled
+varmq	varmq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=varmq version=varmq commit e7af64a (Go 1.27) port=8509 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+varmq-takeover-after-no-dedupe rc=0 varmq	varmq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	invalid	no	PASS	60	60	0	0	60	1	-
+varmq-takeover-after-dedupe rc=0 varmq	varmq-takeover-after-dedupe	takeover-after	dedupe	after	invalid	no	PASS	60	60	0	0	60	1	-
+varmq-takeover-before-no-dedupe rc=0 varmq	varmq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	invalid	no	PASS	60	60	0	0	60	1	-
+varmq-takeover-before-dedupe rc=0 varmq	varmq-takeover-before-dedupe	takeover-before	dedupe	before	invalid	no	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-varmq.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+varmq	varmq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	invalid	no	PASS	60	60	0	0	60	1	-
+varmq	varmq-takeover-after-dedupe	takeover-after	dedupe	after	invalid	no	PASS	60	60	0	0	60	1	-
+varmq	varmq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	invalid	no	PASS	60	60	0	0	60	1	-
+varmq	varmq-takeover-before-dedupe	takeover-before	dedupe	before	invalid	no	PASS	60	60	0	0	60	1	-
+=== varmq finished rc=0 2026-12-30T10:57:12Z

@@ -1,5 +1,7 @@
 # How a job survives an interruption
 
+> **Archive.** This document describes the pre-implementation proposal; it does not describe the shipped runtime, which is documented in [architecture.md](architecture.md).
+
 [Blood Pool](../README.md) / Design proposal · 29 December 2026
 
 **Decision so far.** The runtime serves general-purpose work. Browsers, PDF renderers, AI tools and media processors are optional executors. Each workload owns its inputs, output validation and rules for repeating an external action.

@@ -1,0 +1,40 @@
+=== pgboss pg-boss 12.43.0 (Node, pg 8.23.1) 2026-12-30T10:11:25Z
+adapter=pgboss version=pg-boss 12.43.0 (Node, pg 8.23.1) port=8102 manifest=/data/workspace/bp-bench/data/manifest-60.json
+pgboss-clean-dedupe rc=0 pgboss	pgboss-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+pgboss-after_claim-dedupe rc=0 pgboss	pgboss-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+pgboss-mid_work-dedupe rc=0 pgboss	pgboss-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+pgboss-after_effect_before_ack-dedupe rc=0 pgboss	pgboss-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+pgboss-after_output_before_ack-dedupe rc=0 pgboss	pgboss-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+pgboss-lostack-dedupe rc=0 pgboss	pgboss-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+pgboss-clean-no-dedupe rc=0 pgboss	pgboss-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+pgboss-after_claim-no-dedupe rc=0 pgboss	pgboss-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+pgboss-mid_work-no-dedupe rc=0 pgboss	pgboss-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+pgboss-after_effect_before_ack-no-dedupe rc=1 pgboss	pgboss-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+pgboss-after_output_before_ack-no-dedupe rc=1 pgboss	pgboss-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+pgboss-lostack-no-dedupe rc=0 pgboss	pgboss-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-pgboss.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+pgboss	pgboss-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+pgboss	pgboss-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+pgboss	pgboss-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+pgboss	pgboss-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+pgboss	pgboss-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=pgboss version=pg-boss 12.43.0 (Node, pg 8.23.1) port=8502 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+pgboss-takeover-after-no-dedupe rc=1 pgboss	pgboss-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+pgboss-takeover-after-dedupe rc=0 pgboss	pgboss-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+pgboss-takeover-before-no-dedupe rc=1 pgboss	pgboss-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+pgboss-takeover-before-dedupe rc=0 pgboss	pgboss-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-pgboss.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+pgboss	pgboss-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+pgboss	pgboss-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+pgboss	pgboss-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+pgboss	pgboss-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== pgboss finished rc=0 2026-12-30T10:19:30Z

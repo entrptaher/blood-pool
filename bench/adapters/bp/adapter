@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createEffectStore, createJobStore } from '../../../dist/core/store.js';
+import { createEffectEngine, createHttpDriver } from '../../../dist/effects/index.js';
+import { benchmarkPool, reset } from './database.mjs';
+
+const pool = benchmarkPool('bp_correctness');
+const jobs = createJobStore(pool);
+const adapter = 'gharchive-enrich';
+const worker = `bp-${process.pid}`;
+const leaseSeconds = Number(process.env.BP_LEASE_MS || 2000) / 1000;
+
+function append(ledger, row) {
+  appendFileSync(join(process.env.BP_OUT, ledger + '.jsonl'), JSON.stringify(row) + '\n');
+}
+
+let hits = 0;
+function fault(point) {
+  if (process.env.BP_FAULT === point && ++hits === Number(process.env.BP_FAULT_AFTER || 1)) {
+    process.kill(process.pid, 'SIGKILL');
+  }
+}
+
+async function submit(path) {
+  for (const payload of JSON.parse(readFileSync(path, 'utf8'))) {
+    const { job_id, effect_key } = payload;
+    const { status, job } = await jobs.submit({ adapter, payload, submission_key: job_id });
+    if (status === 'conflict') throw new Error(`conflicting submission: ${job_id}`);
+    append('submissions', { job_id, effect_key, runtime_id: job.job_id, ts: Date.now() });
+  }
+}
+
+function canonicalize(bytes) {
+  const lines = bytes.toString('utf8').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  const counts = new Map();
+  for (const line of lines) {
+    const { type } = JSON.parse(line);
+    if (typeof type === 'string') counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  const types = [...counts.keys()].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return `total=${lines.length};` + types.map(type => `${type}=${counts.get(type)};`).join('');
+}
+
+async function receiverEngine() {
+  const base = process.env.BP_RECEIVER_URL || 'http://127.0.0.1:8099';
+  const stats = await (await fetch(new URL('/stats', base), { signal: AbortSignal.timeout(5000) })).json();
+  if (stats?.mode !== 'dedupe' && stats?.mode !== 'no-dedupe') {
+    throw new Error(`receiver did not report its mode: ${JSON.stringify(stats)}`);
+  }
+  const url = new URL('/effect', base);
+  // The driver must be told what the destination actually does; the receiver reports its own mode.
+  const driver = createHttpDriver({ id: 'receiver', url, queryUrl: url, dedupe: stats.mode === 'dedupe' });
+  // Kill in the real POST -> recordAttempt gap. Killing after perform()
+  // would leave a confirmed receipt and never exercise a lookup on replay.
+  const send = driver.send;
+  driver.send = async (...args) => {
+    const result = await send(...args);
+    if (result.outcome === 'accepted') fault('after_effect_before_ack');
+    return result;
+  };
+  return createEffectEngine({ store: createEffectStore(pool), jobStore: jobs, drivers: [driver] });
+}
+
+const fenced = Symbol('fenced_out');
+function owned(result) {
+  if (!result.ok) throw fenced;
+  return result.value;
+}
+
+async function execute(claim, engine) {
+  const { job_id, effect_key, input_uri, input_sha256 } = claim.job.payload;
+  const step = owned(await jobs.stepStart(claim, {
+    ordinal: 0, name: adapter, input_version: input_sha256,
+  }));
+  if (step.state === 'completed') {
+    owned(await jobs.complete(claim, step.output));
+    return;
+  }
+
+  const bytes = readFileSync(new URL(input_uri));
+  if (createHash('sha256').update(bytes).digest('hex') !== input_sha256) {
+    owned(await jobs.fail(claim, 'input checksum mismatch', { retry: false }));
+    return;
+  }
+  const canonical = canonicalize(bytes);
+  fault('mid_work');
+  const outcome = owned(await engine.perform(claim, {
+    destination: 'receiver', step_ordinal: 0, effect_key, request: { effect_key, job_id, canonical },
+  }));
+  if (outcome.status === 'unknown') return; // perform has already held the job.
+  if (outcome.status === 'failed') {
+    owned(await jobs.fail(claim, outcome.reason, { retry: false }));
+    return;
+  }
+  const digest = outcome.receipt?.digest;
+  if (typeof digest !== 'string') throw new Error('receiver omitted digest');
+  const output = { job_id, digest };
+  owned(await jobs.stepComplete(claim, 0, output));
+  fault('after_output_before_ack');
+  owned(await jobs.complete(claim, output));
+}
+
+async function drain() {
+  const engine = await receiverEngine();
+  for (;;) {
+    const claim = await jobs.claim(worker, leaseSeconds, { adapters: [adapter] });
+    if (!claim) return;
+    const { job_id } = claim.job.payload;
+    append('attempts', {
+      job_id, phase: 'claim', worker, generation: claim.generation, attempt: claim.attempt, ts: Date.now(),
+    });
+    fault('after_claim');
+    try {
+      await execute(claim, engine);
+    } catch (error) {
+      if (error !== fenced) throw error;
+      console.error(`${worker} ${job_id} generation=${claim.generation} fenced_out`);
+      return;
+    }
+  }
+}
+
+async function dump() {
+  const { rows } = await pool.query(`
+    select j.submission_key as job_id,
+           case when j.state = 'failed' then 'failed_permanent' else j.state end as state,
+           s.output->>'digest' as digest
+      from bp_jobs j left join bp_steps s on j.job_id = s.job_id and s.ordinal = 0
+     where j.adapter = $1 order by j.submission_key`, [adapter]);
+  for (const row of rows) console.log(JSON.stringify(row));
+}
+
+try {
+  switch (process.argv[2]) {
+    case 'reset': await reset(pool); break;
+    case 'submit': await submit(process.argv[3]); break;
+    case 'worker': await drain(); break;
+    case 'dump': await dump(); break;
+    default: throw new Error('usage: adapter reset | submit <manifest> | worker | dump');
+  }
+} finally {
+  await pool.end();
+}

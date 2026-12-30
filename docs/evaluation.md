@@ -1,5 +1,7 @@
 # How Blood Pool would earn a performance claim
 
+> **Archive.** This document describes the pre-implementation proposal; it does not describe the shipped runtime. The measured results are in [the benchmark results](../bench/results/bp/README.md).
+
 [Blood Pool](../README.md) / Evaluation plan · Proposed experiments, no results yet
 
 The first question is whether anyone has a costly problem that the tools they already use leave unsolved. A faster queue matters only when queue time changes the outcome they care about.

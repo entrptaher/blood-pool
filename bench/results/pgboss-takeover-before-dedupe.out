@@ -1,0 +1,1 @@
+pgboss-takeover-before-dedupe mode=dedupe when=before frozen=yes takeover=yes a_timeout=no rc=0

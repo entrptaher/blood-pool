@@ -1,0 +1,23 @@
+{
+  "started": "2026-12-30T10:11:06Z",
+  "finished": "2026-12-30T10:57:12Z",
+  "results": "/data/workspace/bp-bench/port/results",
+  "phase": "all",
+  "jobs_in_parallel": 4,
+  "takeover_lease_ms": 2000,
+  "manifest": "/data/workspace/bp-bench/data/manifest-60.json",
+  "adapters": [
+    "fsq",
+    "naive",
+    "pgboss",
+    "pgboss_intent",
+    "bullmq",
+    "river",
+    "dbos",
+    "bpmin",
+    "bloodjobs",
+    "varmq",
+    "bp"
+  ],
+  "node": "v22.23.5"
+}

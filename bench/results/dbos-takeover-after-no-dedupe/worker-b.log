@@ -1,0 +1,16 @@
+10:29:07 [    INFO] (dbos:_dbos.py:1023) Initializing DBOS (v3.9.0)
+10:29:07 [    INFO] (dbos:_datasource.py:168) Initializing DBOS SyncDatasource with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos
+10:29:07 [    INFO] (dbos:_datasource.py:170) DBOS SyncDatasource engine parameters: {}
+10:29:07 [    INFO] (dbos:_dbos.py:1120) Executor ID: local
+10:29:07 [    INFO] (dbos:_dbos.py:1121) Application version: 2bcbec3b3896a3a24ba583b9454543b8
+10:29:07 [    INFO] (dbos:_dbos.py:1122) Application name: bp-dbos-bench
+10:29:07 [    INFO] (dbos:_sys_db.py:1018) Initializing DBOS system database with URL: postgresql://bp:***@127.0.0.1:5432/bp_dbos (schema: dbos)
+10:29:07 [    INFO] (dbos:_sys_db.py:1026) DBOS system database engine parameters: {'connect_args': {'application_name': 'dbos_transact', 'connect_timeout': 10}, 'pool_timeout': 30, 'max_overflow': 0, 'pool_size': 20, 'pool_pre_ping': True}
+10:29:07 [    INFO] (dbos:_dbos.py:1234) Recovering 1 workflows from application version 2bcbec3b3896a3a24ba583b9454543b8
+10:29:07 [    INFO] (dbos:_dbos.py:1394) DBOS launched!
+10:29:07 [    INFO] (dbos:_dbos.py:1402) To view and manage workflows, connect to DBOS Conductor at: https://console.dbos.dev/conductor/applications/bp-dbos-bench
+10:29:07 [    INFO] (dbos:_queue.py:1052) Listening to 1 queues:
+10:29:07 [    INFO] (dbos:_queue.py:1027) Queue: bp_jobs (worker_concurrency=1)
+10:29:16 [    INFO] (dbos:_queue.py:990) Stopping queue manager, joining all worker threads...
+10:29:16 [    INFO] (dbos:_dbos.py:885) DBOS successfully shut down
+worker drained

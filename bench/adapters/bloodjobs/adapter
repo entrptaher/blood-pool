@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# blood-jobs adapter for the bp-bench harness.
+# Builds the Blood program on first use, then execs it with the harness CLI.
+# Ported from /data/workspace/bp-bench/suite/adapters/bloodjobs/adapter; the compiler location and
+# the pinned toolchain are now environment overrides with the reference values as defaults.
+set -uo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PATH="${BP_BLOOD_HOME:-/data/workspace/bp-bench/blood}:$PATH"
+export BLOOD_TOOLCHAIN="${BP_BLOOD_TOOLCHAIN:-0.0.26}"
+
+BIN="$DIR/src/bin/adapter-bin"
+STALE=""
+if [ -x "$BIN" ]; then
+  STALE="$(find "$DIR/src" -maxdepth 1 \( -name '*.blood' -o -name 'package.lock' \) -newer "$BIN" 2>/dev/null | head -1)"
+fi
+if [ ! -x "$BIN" ] || [ -n "$STALE" ] || [ -n "${BP_ADAPTER_REBUILD:-}" ]; then
+  ( cd "$DIR/src" && blood build --release bloodjobs.main -o "$BIN" ) >&2 || exit 3
+fi
+
+exec "$BIN" "$@"

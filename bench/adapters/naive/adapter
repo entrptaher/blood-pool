@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+// naive — negative control. Same shape as fsq, but with no outbox intent and no reconciliation:
+// an unknown effect outcome is simply retried. This is what most queue libraries do by default,
+// and the checker is supposed to catch it. If this adapter ever passes, the checker is too weak.
+// Ported from /data/workspace/bp-bench/suite/adapters/naive/adapter; only the fallback store path
+// changed, so a hand-run adapter cannot write into the reference suite's own store.
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { join } from 'node:path';
+
+const STORE = process.env.BP_STORE || '/data/workspace/bp-bench/port/state/naive';
+const OUT = process.env.BP_OUT || '/tmp/bp-out';
+const BASE = process.env.BP_RECEIVER_URL || 'http://127.0.0.1:8099';
+const FAULT = process.env.BP_FAULT || '';
+const FAULT_AFTER = Number(process.env.BP_FAULT_AFTER || 1);
+const LEASE_MS = Number(process.env.BP_LEASE_MS || 20000);
+
+const D = { queue: join(STORE, 'queue'), state: join(STORE, 'state'), outputs: join(STORE, 'outputs') };
+for (const d of Object.values(D)) mkdirSync(d, { recursive: true });
+mkdirSync(OUT, { recursive: true });
+
+let faultHits = 0;
+function faultPoint(name) {
+  if (FAULT !== name) return;
+  faultHits += 1;
+  if (faultHits === FAULT_AFTER) process.kill(process.pid, 'SIGKILL');
+}
+
+const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
+function writeJson(p, obj) {
+  const tmp = `${p}.tmp`;
+  writeFileSync(tmp, JSON.stringify(obj));
+  renameSync(tmp, p);
+}
+const ledger = (name, row) => appendFileSync(join(OUT, name), JSON.stringify({ ts: Date.now(), ...row }) + '\n');
+
+function request(method, path, body) {
+  return new Promise((resolve, reject) => {
+    const data = body ? JSON.stringify(body) : null;
+    const u = new URL(BASE + path);
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method,
+        headers: data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {},
+      },
+      (res) => {
+        let buf = '';
+        res.on('data', (c) => (buf += c));
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            try {
+              resolve(JSON.parse(buf));
+            } catch (e) {
+              reject(e);
+            }
+          } else reject(new Error(`status ${res.statusCode}`));
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(data ?? undefined);
+  });
+}
+
+function canonical(text) {
+  let total = 0;
+  const counts = new Map();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    total += 1;
+    let type;
+    try {
+      type = JSON.parse(line).type;
+    } catch {
+      continue;
+    }
+    if (typeof type === 'string') counts.set(type, (counts.get(type) || 0) + 1);
+  }
+  const keys = [...counts.keys()].sort();
+  return `total=${total};${keys.map((k) => `${k}=${counts.get(k)};`).join('')}`;
+}
+
+function claim() {
+  for (const file of readdirSync(D.queue).sort()) {
+    if (!file.endsWith('.json')) continue;
+    const id = file.slice(0, -5);
+    const st = readJson(join(D.state, file)) ?? { state: 'pending', attempts: 0, lease_until: 0 };
+    if (['completed', 'held', 'failed_permanent'].includes(st.state)) continue;
+    if (st.state === 'running' && st.lease_until > Date.now()) continue;
+    const next = { state: 'running', attempts: (st.attempts || 0) + 1, lease_until: Date.now() + LEASE_MS };
+    writeJson(join(D.state, file), next);
+    return { id, envelope: readJson(join(D.queue, file)), attempt: next.attempts };
+  }
+  return null;
+}
+
+function ack(id, state) {
+  const st = readJson(join(D.state, `${id}.json`)) ?? { attempts: 0 };
+  writeJson(join(D.state, `${id}.json`), { ...st, state, lease_until: 0 });
+}
+
+async function runJob({ id, envelope, attempt }) {
+  ledger('attempts.jsonl', { job_id: id, attempt, phase: 'claimed' });
+  faultPoint('after_claim');
+
+  const existing = readJson(join(D.outputs, `${id}.json`));
+  if (existing?.state === 'completed') {
+    ack(id, 'completed');
+    ledger('attempts.jsonl', { job_id: id, attempt, phase: 'acked_from_output' });
+    return;
+  }
+
+  const path = envelope.input_uri.replace('file://', '');
+  const bytes = readFileSync(path);
+  if (createHash('sha256').update(bytes).digest('hex') !== envelope.input_sha256) {
+    writeJson(join(D.outputs, `${id}.json`), { job_id: id, state: 'failed_permanent', digest: null });
+    ack(id, 'failed_permanent');
+    return;
+  }
+  const canon = canonical(bytes.toString('utf8'));
+  faultPoint('mid_work');
+
+  // The naive part: no intent record, no query. An unknown outcome is retried blindly.
+  let digest = null;
+  let lastError = null;
+  for (let i = 0; i < 3 && digest === null; i += 1) {
+    try {
+      const res = await request('POST', '/effect', { effect_key: envelope.effect_key, job_id: id, canonical: canon });
+      digest = res.digest;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  if (digest === null) throw new Error(`effect failed: ${lastError?.message ?? 'unknown'}`);
+  faultPoint('after_effect_before_ack');
+
+  writeJson(join(D.outputs, `${id}.json`), { job_id: id, state: 'completed', digest });
+  faultPoint('after_output_before_ack');
+  ack(id, 'completed');
+  ledger('attempts.jsonl', { job_id: id, attempt, phase: 'completed' });
+}
+
+const cmd = process.argv[2];
+
+if (cmd === 'reset') {
+  rmSync(STORE, { recursive: true, force: true });
+  for (const d of Object.values(D)) mkdirSync(d, { recursive: true });
+} else if (cmd === 'submit') {
+  const manifest = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+  for (const env of manifest) {
+    writeJson(join(D.queue, `${env.job_id}.json`), env);
+    writeJson(join(D.state, `${env.job_id}.json`), { state: 'pending', attempts: 0, lease_until: 0 });
+    ledger('submissions.jsonl', { job_id: env.job_id, effect_key: env.effect_key });
+  }
+  console.log(`submitted ${manifest.length}`);
+} else if (cmd === 'worker') {
+  for (;;) {
+    const job = claim();
+    if (!job) break;
+    try {
+      await runJob(job);
+    } catch (err) {
+      ledger('attempts.jsonl', { job_id: job.id, attempt: job.attempt, phase: 'error', error: String(err?.message ?? err) });
+      if (job.attempt >= 3) {
+        writeJson(join(D.outputs, `${job.id}.json`), { job_id: job.id, state: 'failed_permanent', digest: null });
+        ack(job.id, 'failed_permanent');
+      }
+    }
+  }
+  console.log('worker drained');
+} else if (cmd === 'dump') {
+  const rows = [];
+  for (const file of readdirSync(D.queue).sort()) {
+    if (!file.endsWith('.json')) continue;
+    const id = file.slice(0, -5);
+    const out = readJson(join(D.outputs, file));
+    const st = readJson(join(D.state, file));
+    rows.push({ job_id: id, state: out?.state ?? st?.state ?? 'absent', digest: out?.digest ?? null });
+  }
+  process.stdout.write(rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+} else {
+  console.error('usage: adapter reset|submit <manifest>|worker|dump');
+  process.exit(2);
+}

@@ -1,0 +1,40 @@
+=== dbos dbos 3.9.0 (Python 3.13.5) 2026-12-30T10:19:35Z
+adapter=dbos version=dbos 3.9.0 (Python 3.13.5) port=8106 manifest=/data/workspace/bp-bench/data/manifest-60.json
+dbos-clean-dedupe rc=0 dbos	dbos-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+dbos-after_claim-dedupe rc=0 dbos	dbos-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+dbos-mid_work-dedupe rc=0 dbos	dbos-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+dbos-after_effect_before_ack-dedupe rc=0 dbos	dbos-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+dbos-after_output_before_ack-dedupe rc=0 dbos	dbos-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+dbos-lostack-dedupe rc=0 dbos	dbos-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+dbos-clean-no-dedupe rc=0 dbos	dbos-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+dbos-after_claim-no-dedupe rc=0 dbos	dbos-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+dbos-mid_work-no-dedupe rc=0 dbos	dbos-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+dbos-after_effect_before_ack-no-dedupe rc=1 dbos	dbos-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos-after_output_before_ack-no-dedupe rc=0 dbos	dbos-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+dbos-lostack-no-dedupe rc=0 dbos	dbos-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-dbos.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+dbos	dbos-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+dbos	dbos-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+dbos	dbos-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+dbos	dbos-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+dbos	dbos-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+dbos	dbos-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+dbos	dbos-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+dbos	dbos-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+dbos	dbos-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+dbos	dbos-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos	dbos-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+dbos	dbos-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=dbos version=dbos 3.9.0 (Python 3.13.5) port=8506 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+dbos-takeover-after-no-dedupe rc=1 dbos	dbos-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos-takeover-after-dedupe rc=0 dbos	dbos-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	0	-
+dbos-takeover-before-no-dedupe rc=1 dbos	dbos-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos-takeover-before-dedupe rc=0 dbos	dbos-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	0	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-dbos.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+dbos	dbos-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos	dbos-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	0	-
+dbos	dbos-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+dbos	dbos-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	0	-
+=== dbos finished rc=0 2026-12-30T10:30:11Z

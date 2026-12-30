@@ -1,0 +1,7 @@
+varmq commit e7af64a (Go 1.27)
+measured: /data/workspace/bp-bench/candidates/varmq at commit
+  e7af64a65f26f9f6704ac4ba18120e2e7fa5639e (2026-12-09, post v1.11.0), used through the go.mod
+  replace directives
+build: `GOTOOLCHAIN=local go build -o adapter-bin .` in this directory
+state: in-memory pool; submissions and the pending list under BP_STORE
+source: /data/workspace/bp-bench/suite/adapters/varmq/{adapter,main.go,go.mod,go.sum}

@@ -1,0 +1,6 @@
+blood-jobs 0.3.1 on Blood 0.0.26
+measured: blood-jobs at rev 5abb33c357ca72c21e829bff889301cbcd489b11 (package.lock: blood-jobs 0.3.1,
+  blood std 0.1.0 @ 5e39bf1df33b6f948a10ad29dc8060682bf0233d)
+build: `blood build --release bloodjobs.main -o src/bin/adapter-bin` with BLOOD_TOOLCHAIN=0.0.26
+state: sqlite store under BP_STORE (the runner sets it per adapter)
+source: /data/workspace/bp-bench/suite/adapters/bloodjobs/{adapter,src}

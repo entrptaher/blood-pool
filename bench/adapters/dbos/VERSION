@@ -1,0 +1,5 @@
+dbos 3.9.0 (Python 3.13.5)
+measured: dbos 3.9.0 in the reference virtualenv (importlib.metadata.version("dbos"))
+build: none; `adapter` runs adapter.py with the interpreter named by BP_DBOS_PYTHON
+database: postgres://bp:bp@127.0.0.1:5432/bp_dbos (BP_DBOS_PG_URL)
+source: /data/workspace/bp-bench/suite/adapters/dbos/adapter

@@ -1,0 +1,40 @@
+=== fsq fsq reference implementation (Node, zero dependencies) 2026-12-30T10:11:25Z
+adapter=fsq version=fsq reference implementation (Node, zero dependencies) port=8100 manifest=/data/workspace/bp-bench/data/manifest-60.json
+fsq-clean-dedupe rc=0 fsq	fsq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+fsq-after_claim-dedupe rc=0 fsq	fsq-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+fsq-mid_work-dedupe rc=0 fsq	fsq-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+fsq-after_effect_before_ack-dedupe rc=0 fsq	fsq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+fsq-after_output_before_ack-dedupe rc=0 fsq	fsq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+fsq-lostack-dedupe rc=0 fsq	fsq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+fsq-clean-no-dedupe rc=0 fsq	fsq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+fsq-after_claim-no-dedupe rc=0 fsq	fsq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+fsq-mid_work-no-dedupe rc=0 fsq	fsq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+fsq-after_effect_before_ack-no-dedupe rc=0 fsq	fsq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+fsq-after_output_before_ack-no-dedupe rc=0 fsq	fsq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+fsq-lostack-no-dedupe rc=0 fsq	fsq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-fsq.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+fsq	fsq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+fsq	fsq-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+fsq	fsq-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+fsq	fsq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+fsq	fsq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+fsq	fsq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+fsq	fsq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+fsq	fsq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+fsq	fsq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+fsq	fsq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+fsq	fsq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+fsq	fsq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=fsq version=fsq reference implementation (Node, zero dependencies) port=8500 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+fsq-takeover-after-no-dedupe rc=0 fsq	fsq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+fsq-takeover-after-dedupe rc=0 fsq	fsq-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+fsq-takeover-before-no-dedupe rc=1 fsq	fsq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+fsq-takeover-before-dedupe rc=0 fsq	fsq-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-fsq.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+fsq	fsq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+fsq	fsq-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+fsq	fsq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+fsq	fsq-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== fsq finished rc=0 2026-12-30T10:19:05Z

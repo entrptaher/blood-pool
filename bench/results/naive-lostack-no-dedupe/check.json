@@ -1,0 +1,27 @@
+{
+  "cell": "/data/workspace/bp-bench/port/results/naive-lostack-no-dedupe",
+  "mode": "no-dedupe",
+  "jobs": 60,
+  "states": {
+    "completed": 60
+  },
+  "accepted_effects": 69,
+  "unique_effect_keys": 60,
+  "duplicate_effect_keys": 9,
+  "receiver": {
+    "accepted": 60,
+    "duplicate": 0,
+    "ack_dropped": 9,
+    "query_found": 0,
+    "query_missing": 0
+  },
+  "worker_attempts": 120,
+  "held": 0,
+  "violations": [
+    {
+      "code": "duplicate_effect_marked_completed",
+      "detail": "j000007,j000013,j000019,j000025,j000031,j000037,j000043,j000049,j000055"
+    }
+  ],
+  "verdict": "FAIL"
+}

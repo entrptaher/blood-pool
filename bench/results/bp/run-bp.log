@@ -1,0 +1,40 @@
+=== bp Blood Pool 0.1.0 (in-process) 2026-12-30T11:10:25Z
+adapter=bp version=Blood Pool 0.1.0 (in-process) port=8110 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bp-clean-dedupe rc=0 bp	bp-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bp-after_claim-dedupe rc=0 bp	bp-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp-mid_work-dedupe rc=0 bp	bp-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp-after_effect_before_ack-dedupe rc=0 bp	bp-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp-after_output_before_ack-dedupe rc=0 bp	bp-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp-lostack-dedupe rc=0 bp	bp-lostack-dedupe	lostack	dedupe	none	PASS	60	52	8	0	60	0	-
+bp-clean-no-dedupe rc=0 bp	bp-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bp-after_claim-no-dedupe rc=0 bp	bp-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp-mid_work-no-dedupe rc=0 bp	bp-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp-after_effect_before_ack-no-dedupe rc=0 bp	bp-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp-after_output_before_ack-no-dedupe rc=0 bp	bp-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp-lostack-no-dedupe rc=0 bp	bp-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	52	8	0	60	0	-
+--- /data/workspace/bp-bench/bp-results/summary-bp.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bp	bp-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bp	bp-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp	bp-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp	bp-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp	bp-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp	bp-lostack-dedupe	lostack	dedupe	none	PASS	60	52	8	0	60	0	-
+bp	bp-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bp	bp-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bp	bp-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bp	bp-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bp	bp-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bp	bp-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	52	8	0	60	0	-
+adapter=bp version=Blood Pool 0.1.0 (in-process) port=8510 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bp-takeover-after-no-dedupe rc=0 bp	bp-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bp-takeover-after-dedupe rc=0 bp	bp-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bp-takeover-before-no-dedupe rc=0 bp	bp-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	PASS	60	59	1	0	60	1	-
+bp-takeover-before-dedupe rc=0 bp	bp-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/bp-results/summary-takeover-bp.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bp	bp-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bp	bp-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bp	bp-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	PASS	60	59	1	0	60	1	-
+bp	bp-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== bp finished rc=0 2026-12-30T11:18:22Z

@@ -1,0 +1,5 @@
+BullMQ 6.9.8 (Node, ioredis 6.2.0)
+measured: bullmq 6.9.8 and ioredis 6.2.0, resolved from /data/workspace/bp-bench/node_modules
+build: none; `adapter` is a Node ESM program, package.json declares both dependencies
+redis: redis://127.0.0.1:6379/1 (BP_REDIS_URL), output rows in the bp:bullmq:outputs hash
+source: /data/workspace/bp-bench/suite/adapters/bullmq/adapter

@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const { BP_FAULT, BP_FAULT_AFTER = '1', BP_RECEIVER_URL = 'http://127.0.0.1:8099',
+  BP_LEASE_MS = '20000', BP_OUT = '/data/workspace/bp-bench/stores/bullmq' } = process.env;
+const cmd = process.argv[2];
+const queueName = 'gharchive-enrich';
+mkdirSync(BP_OUT, { recursive: true });
+let hits = 0;
+function fault(name) {
+  if (BP_FAULT === name && ++hits === Number(BP_FAULT_AFTER)) process.kill(process.pid, 'SIGKILL');
+}
+function ledger(file, row) {
+  appendFileSync(join(BP_OUT, file), JSON.stringify({ ts: Date.now(), ...row }) + '\n');
+}
+function log(job, phase, error) {
+  ledger('attempts.jsonl', { job_id: job.data.job_id, attempt: job.attemptsStarted, phase, error: error?.message });
+}
+function canonical(bytes) {
+  let total = 0;
+  const counts = new Map();
+  for (const line of bytes.toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    total++;
+    let type;
+    try { type = JSON.parse(line).type; } catch { continue; }
+    if (typeof type === 'string') counts.set(type, (counts.get(type) || 0) + 1);
+  }
+  const keys = [...counts.keys()].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return 'total=' + total + ';' + keys.map(k => k + '=' + counts.get(k) + ';').join('');
+}
+async function request(path, options) {
+  const res = await fetch(BP_RECEIVER_URL + path, { signal: AbortSignal.timeout(5000), ...options });
+  if (!res.ok) throw new Error('status ' + res.status);
+  return res.json();
+}
+async function processJob(job, token) {
+  log(job, 'claimed');
+  fault('after_claim');
+  const { job_id, input_uri, input_sha256, effect_key } = job.data;
+  const bytes = readFileSync(input_uri.replace(/^file:\/\//, ''));
+  if (createHash('sha256').update(bytes).digest('hex') !== input_sha256) {
+    const row = { job_id, state: 'failed_permanent', digest: null };
+    await store(job, token, row);
+    return row;
+  }
+  const body = JSON.stringify({ effect_key, job_id, canonical: canonical(bytes) });
+  fault('mid_work');
+  // Reconcile only a POST whose response this attempt actually lost.
+  // On redelivery, neither the output nor any prior attempt is consulted.
+  let result;
+  try {
+    result = await request('/effect', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  } catch (err) {
+    const query = await request('/effect?key=' + encodeURIComponent(effect_key)).catch(() => null);
+    if (!query) {
+      const row = { job_id, state: 'held', digest: null };
+      await store(job, token, row);
+      return row;
+    }
+    if (!query.found) throw err; // let the queue retry
+    result = query;
+  }
+  fault('after_effect_before_ack');
+  const row = { job_id, state: 'completed', digest: result.digest };
+  await store(job, token, row);
+  fault('after_output_before_ack');
+  return row;
+}
+
+async function main() {
+  if (cmd === 'reset') await reset();
+  else if (cmd === 'submit') {
+    const manifest = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+    for (const data of manifest) {
+      await submit(data);
+      ledger('submissions.jsonl', { job_id: data.job_id, effect_key: data.effect_key });
+    }
+    console.log('submitted', manifest.length);
+  } else if (cmd === 'worker') {
+    await drain();
+    console.log('worker drained');
+  } else if (cmd === 'dump') {
+    for (const row of await dump()) console.log(JSON.stringify(row));
+  } else throw new Error('usage: adapter reset|submit <manifest>|worker|dump');
+}
+
+import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
+import { once } from 'node:events';
+
+const url = new URL(process.env.BP_REDIS_URL || 'redis://127.0.0.1:6379/1');
+url.pathname = '/1';
+url.searchParams.delete('db');
+const connection = new Redis(url.href, { maxRetriesPerRequest: null });
+const queue = new Queue(queueName, { connection });
+const outputs = 'bp:bullmq:outputs';
+
+async function reset() {
+  await queue.obliterate({ force: true });
+  await connection.del(outputs);
+}
+async function submit(data) {
+  await queue.add(queueName, data, { attempts: 3 });
+}
+async function store(job, token, row) {
+  // The output and the BullMQ lock check are one atomic Redis operation.
+  const written = await connection.eval(`
+    if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+    redis.call('HSET', KEYS[2], ARGV[2], ARGV[3])
+    return 1`, 2, queue.toKey(job.id + ':lock'), outputs, token, job.id, JSON.stringify(row));
+  if (!written) throw new Error('lost claim on ' + job.id);
+}
+async function drain() {
+  const worker = new Worker(queueName, processJob, {
+    connection, concurrency: 1, lockDuration: Number(BP_LEASE_MS), stalledInterval: 1000
+  });
+  worker.on('completed', (job, row) => log(job, row.state));
+  worker.on('failed', (job, err) => job ? log(job, 'error', err) : console.error(err));
+  try { await once(worker, 'drained'); } finally { await worker.close(); }
+}
+async function dump() {
+  const stored = await connection.hgetall(outputs);
+  const rows = [];
+  for (const job of await queue.getJobs()) {
+    if (stored[job.id]) rows.push(JSON.parse(stored[job.id]));
+    else {
+      const state = await job.getState();
+      rows.push({ job_id: job.data.job_id, digest: null,
+        state: ({ active: 'running', failed: 'failed_permanent', completed: 'completed' })[state] || 'pending' });
+    }
+  }
+  return rows.sort((a, b) => a.job_id.localeCompare(b.job_id));
+}
+try { await main(); } finally {
+  await queue.close();
+  await connection.quit();
+}
+

@@ -1,0 +1,5 @@
+bpmin design (Node CommonJS, pg 8.23.1)
+measured: our own design from the reference suite, unchanged
+build: none; `adapter` is a CommonJS Node program, package.json sets "type": "commonjs"
+database: postgres://bp:bp@127.0.0.1:5432/bp_min (BP_PG_URL)
+source: /data/workspace/bp-bench/suite/adapters/bpmin/adapter

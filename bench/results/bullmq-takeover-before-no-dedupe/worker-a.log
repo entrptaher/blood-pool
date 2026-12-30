@@ -1,0 +1,12 @@
+submitted 60
+/data/workspace/bp-bench/node_modules/bullmq/dist/cjs/classes/lock-manager.js:44
+                        this.worker.emit('error', new Error(`could not renew lock for job ${jobId}`));
+                                                  ^
+
+Error: could not renew lock for job 1
+    at /data/workspace/bp-bench/node_modules/bullmq/dist/cjs/classes/lock-manager.js:44:51
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async LockManager.extendLocks (/data/workspace/bp-bench/node_modules/bullmq/dist/cjs/classes/lock-manager.js:32:9)
+    at async Timeout.<anonymous> (/data/workspace/bp-bench/node_modules/bullmq/dist/cjs/classes/lock-manager.js:80:21)
+
+Node.js v22.23.5

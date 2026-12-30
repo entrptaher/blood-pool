@@ -1,0 +1,23 @@
+{
+  "cell": "/data/workspace/bp-bench/bp-results/bp-lostack-dedupe",
+  "mode": "dedupe",
+  "jobs": 60,
+  "states": {
+    "completed": 52,
+    "held": 8
+  },
+  "accepted_effects": 60,
+  "unique_effect_keys": 60,
+  "duplicate_effect_keys": 0,
+  "receiver": {
+    "accepted": 52,
+    "duplicate": 0,
+    "ack_dropped": 8,
+    "query_found": 0,
+    "query_missing": 0
+  },
+  "worker_attempts": 60,
+  "held": 8,
+  "violations": [],
+  "verdict": "PASS"
+}

@@ -1,0 +1,4 @@
+worker fault='after_output_before_ack' exit=137
+recover pass after 5s exit=0
+recover pass after 15s exit=0
+recover pass after 30s exit=0

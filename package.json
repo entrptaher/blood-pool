@@ -1,0 +1,30 @@
+{
+  "name": "blood-pool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Durable job execution runtime: leased claims, effect identity, sandboxed adapters",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "bin": {
+    "bp": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"dist/**/*.test.js\"",
+    "migrate": "node dist/db/migrate.js",
+    "worker": "node dist/cli.js worker",
+    "api": "node dist/cli.js api",
+    "bench": "bash bench/run.sh"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.9.0"
+  }
+}

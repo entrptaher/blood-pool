@@ -1,0 +1,5 @@
+river v0.51.3 (Go 1.27.5, pgx v5.11.0)
+measured: github.com/riverqueue/river v0.51.3, pinned in go.mod and verified in go.sum
+build: `go build -o adapter-bin .` in this directory (the wrapper and bootstrap.sh both do it)
+database: postgres://bp:bp@127.0.0.1:5432/bp_river (BP_RIVER_PG_URL)
+source: /data/workspace/bp-bench/suite/adapters/river/{adapter,main.go,go.mod,go.sum}

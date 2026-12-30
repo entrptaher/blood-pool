@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# DBOS adapter entry point: the harness contract is an executable named `adapter`, the program
+# itself is adapter.py. The interpreter is the reference host's dbos virtualenv by default and can
+# be overridden with BP_DBOS_PYTHON.
+set -uo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="${BP_DBOS_PYTHON:-/data/workspace/bp-bench/suite/adapters/dbos/.venv/bin/python}"
+
+if [ ! -x "$PY" ]; then
+  echo "dbos adapter: no python interpreter at $PY (set BP_DBOS_PYTHON)" >&2
+  exit 3
+fi
+
+exec "$PY" "$DIR/adapter.py" "$@"

@@ -1,0 +1,40 @@
+=== river river v0.51.3 (Go 1.27.5, pgx v5.11.0) 2026-12-30T10:19:35Z
+adapter=river version=river v0.51.3 (Go 1.27.5, pgx v5.11.0) port=8105 manifest=/data/workspace/bp-bench/data/manifest-60.json
+river-clean-dedupe rc=0 river	river-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+river-after_claim-dedupe rc=0 river	river-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+river-mid_work-dedupe rc=0 river	river-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+river-after_effect_before_ack-dedupe rc=0 river	river-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+river-after_output_before_ack-dedupe rc=0 river	river-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+river-lostack-dedupe rc=0 river	river-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+river-clean-no-dedupe rc=0 river	river-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+river-after_claim-no-dedupe rc=0 river	river-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+river-mid_work-no-dedupe rc=0 river	river-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+river-after_effect_before_ack-no-dedupe rc=1 river	river-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+river-after_output_before_ack-no-dedupe rc=1 river	river-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+river-lostack-no-dedupe rc=0 river	river-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-river.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+river	river-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+river	river-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+river	river-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+river	river-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+river	river-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+river	river-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+river	river-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+river	river-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+river	river-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+river	river-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+river	river-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+river	river-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=river version=river v0.51.3 (Go 1.27.5, pgx v5.11.0) port=8505 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+river-takeover-after-no-dedupe rc=1 river	river-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+river-takeover-after-dedupe rc=0 river	river-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+river-takeover-before-no-dedupe rc=1 river	river-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+river-takeover-before-dedupe rc=0 river	river-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-river.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+river	river-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+river	river-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+river	river-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+river	river-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== river finished rc=0 2026-12-30T10:36:28Z

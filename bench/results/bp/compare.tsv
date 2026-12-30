@@ -1,0 +1,17 @@
+adapter	phase	tag	mode	published_status	published_verdict	measured_status	measured_verdict	same	note
+bp	crash	clean	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_claim	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	mid_work	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_effect_before_ack	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_output_before_ack	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	lostack	dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	clean	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_claim	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	mid_work	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_effect_before_ack	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	after_output_before_ack	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	crash	lostack	no-dedupe	absent	-	-	PASS	n/a	no published baseline for this cell
+bp	takeover	takeover-after	dedupe	absent	-	ok	PASS	n/a	no published baseline for this cell
+bp	takeover	takeover-after	no-dedupe	absent	-	ok	PASS	n/a	no published baseline for this cell
+bp	takeover	takeover-before	dedupe	absent	-	ok	PASS	n/a	no published baseline for this cell
+bp	takeover	takeover-before	no-dedupe	absent	-	ok	PASS	n/a	no published baseline for this cell

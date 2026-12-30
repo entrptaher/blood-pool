@@ -1,0 +1,3 @@
+submitted 60
+time=2026-12-30T10:35:35.924Z level=WARN msg="jobexecutor.JobExecutor: Job appears to be stuck" job_id=1 kind=gharchive_enrich timeout=20s
+worker drained

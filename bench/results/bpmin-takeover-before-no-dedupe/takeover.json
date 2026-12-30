@@ -1,0 +1,13 @@
+{
+  "cell": "bpmin-takeover-before-no-dedupe",
+  "mode": "no-dedupe",
+  "when": "before",
+  "status": "invalid",
+  "invalid_reason": "no second worker claimed the held job",
+  "held_job": "j000001",
+  "held_effect_key": "gharchive-enrich:2023-02-08-0:s000000",
+  "worker_frozen": true,
+  "claims_before_takeover": 1,
+  "takeover_observed": false,
+  "stale_worker_timed_out": false
+}

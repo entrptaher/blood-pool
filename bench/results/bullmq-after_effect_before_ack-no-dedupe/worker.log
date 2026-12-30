@@ -1,0 +1,8 @@
+submitted 60
+worker fault='after_effect_before_ack' exit=137
+worker drained
+recover pass after 5s exit=0
+worker drained
+recover pass after 15s exit=0
+worker drained
+recover pass after 30s exit=0

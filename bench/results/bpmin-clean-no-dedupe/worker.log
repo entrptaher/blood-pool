@@ -1,0 +1,2 @@
+worker fault='' exit=0
+recover pass after 1s exit=0

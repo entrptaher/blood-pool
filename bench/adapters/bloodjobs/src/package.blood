@@ -1,0 +1,15 @@
+Package {
+    name: "bloodjobs"
+    version: "0.1.0"
+    entry: "bloodjobs.main"
+    toolchain: "0.0.26"
+    deps: [
+        Dep { name: "jobs", source: .Git { url: "file:///data/workspace/bp-bench/candidates/blood-jobs", rev: "5abb33c357ca72c21e829bff889301cbcd489b11" }, caps: [.Clock, .Fs, .Stdio, .Scheduler] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+    ]
+    grants: [
+        Grant { via: ["jobs", "schedule"], caps: [.Clock] }
+        Grant { via: ["sql.sqlite", "bsqlite"], caps: [.Clock, .Fs, .Stdio] }
+    ]
+}

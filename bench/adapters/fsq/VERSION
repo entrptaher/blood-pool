@@ -1,0 +1,5 @@
+fsq reference implementation (Node, zero dependencies)
+measured: the hand-written outbox reference from the reference suite, unchanged
+build: none; `adapter` is a Node ESM program the harness runs directly
+state: filesystem queue under BP_STORE (the runner sets it per adapter)
+source: /data/workspace/bp-bench/suite/adapters/fsq/adapter

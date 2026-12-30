@@ -1,0 +1,12 @@
+adapter	status	detail
+fsq	ready	fsq reference implementation (Node, zero dependencies)
+naive	ready	naive control (Node, zero dependencies)
+pgboss	ready	pg-boss 12.43.0 (Node, pg 8.23.1)
+pgboss_intent	ready	pg-boss 12.43.0 + intent record (Node, pg 8.23.1)
+bullmq	ready	BullMQ 6.9.8 (Node, ioredis 6.2.0)
+river	ready	river v0.51.3 (Go 1.27.5, pgx v5.11.0)
+dbos	ready	dbos 3.9.0 (Python 3.13.5)
+bpmin	ready	bpmin design (Node CommonJS, pg 8.23.1)
+bloodjobs	ready	blood-jobs 0.3.1 on Blood 0.0.26
+varmq	ready	varmq commit e7af64a (Go 1.27)
+bp	slot-empty	documented slot, no adapter executable yet

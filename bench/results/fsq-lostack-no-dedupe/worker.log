@@ -1,0 +1,5 @@
+submitted 60
+worker drained
+worker fault='' exit=0
+worker drained
+recover pass after 1s exit=0

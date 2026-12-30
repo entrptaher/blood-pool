@@ -1,0 +1,7 @@
+{
+  "name": "fsq",
+  "version": "1.0.0",
+  "private": true,
+  "description": "fsq: hand-written filesystem reference, outbox intent before the effect",
+  "type": "module"
+}

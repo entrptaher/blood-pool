@@ -1,0 +1,13 @@
+{
+  "cell": "river-takeover-after-no-dedupe",
+  "mode": "no-dedupe",
+  "when": "after",
+  "status": "ok",
+  "invalid_reason": null,
+  "held_job": "j000001",
+  "held_effect_key": "gharchive-enrich:2023-02-08-0:s000000",
+  "worker_frozen": true,
+  "claims_before_takeover": 1,
+  "takeover_observed": true,
+  "stale_worker_timed_out": false
+}

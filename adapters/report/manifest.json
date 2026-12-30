@@ -1,0 +1,10 @@
+{
+  "name": "report",
+  "version": "1.0.0",
+  "command": ["node", "adapters/report/adapter.mjs"],
+  "trust": "untrusted",
+  "resources": { "timeout_ms": 30000, "memory_bytes": 134217728, "pids": 32 },
+  "egress": [],
+  "destinations": { "report": {} },
+  "stop": { "signal": "SIGTERM", "grace_ms": 2000 }
+}

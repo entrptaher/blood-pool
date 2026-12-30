@@ -1,0 +1,5 @@
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+pgboss_intent	pgboss_intent-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	2	-
+pgboss_intent	pgboss_intent-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	2	-
+pgboss_intent	pgboss_intent-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	2	duplicate_effect_marked_completed
+pgboss_intent	pgboss_intent-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	2	-

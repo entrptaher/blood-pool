@@ -1,0 +1,5 @@
+j000001 Error: lost lease
+    at owned (/data/workspace/bp-bench/port/bench/adapters/bpmin/adapter:62:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async run (/data/workspace/bp-bench/port/bench/adapters/bpmin/adapter:139:11)
+    at async main (/data/workspace/bp-bench/port/bench/adapters/bpmin/adapter:165:13)

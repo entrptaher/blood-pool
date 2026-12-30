@@ -1,0 +1,40 @@
+=== bullmq BullMQ 6.9.8 (Node, ioredis 6.2.0) 2026-12-30T10:19:35Z
+adapter=bullmq version=BullMQ 6.9.8 (Node, ioredis 6.2.0) port=8104 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bullmq-clean-dedupe rc=0 bullmq	bullmq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bullmq-after_claim-dedupe rc=0 bullmq	bullmq-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bullmq-mid_work-dedupe rc=0 bullmq	bullmq-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bullmq-after_effect_before_ack-dedupe rc=0 bullmq	bullmq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+bullmq-after_output_before_ack-dedupe rc=0 bullmq	bullmq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bullmq-lostack-dedupe rc=0 bullmq	bullmq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+bullmq-clean-no-dedupe rc=0 bullmq	bullmq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bullmq-after_claim-no-dedupe rc=0 bullmq	bullmq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bullmq-mid_work-no-dedupe rc=0 bullmq	bullmq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bullmq-after_effect_before_ack-no-dedupe rc=1 bullmq	bullmq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+bullmq-after_output_before_ack-no-dedupe rc=1 bullmq	bullmq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+bullmq-lostack-no-dedupe rc=0 bullmq	bullmq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-bullmq.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bullmq	bullmq-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+bullmq	bullmq-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	0	-
+bullmq	bullmq-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+bullmq	bullmq-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	FAIL	60	60	0	1	61	0	duplicate_effect_marked_completed
+bullmq	bullmq-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=bullmq version=BullMQ 6.9.8 (Node, ioredis 6.2.0) port=8504 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bullmq-takeover-after-no-dedupe rc=1 bullmq	bullmq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bullmq-takeover-after-dedupe rc=0 bullmq	bullmq-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bullmq-takeover-before-no-dedupe rc=1 bullmq	bullmq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bullmq-takeover-before-dedupe rc=0 bullmq	bullmq-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-bullmq.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bullmq	bullmq-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bullmq	bullmq-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bullmq	bullmq-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bullmq	bullmq-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== bullmq finished rc=0 2026-12-30T10:27:35Z

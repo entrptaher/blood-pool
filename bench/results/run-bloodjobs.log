@@ -1,0 +1,40 @@
+=== bloodjobs blood-jobs 0.3.1 on Blood 0.0.26 2026-12-30T10:38:49Z
+adapter=bloodjobs version=blood-jobs 0.3.1 on Blood 0.0.26 port=8108 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bloodjobs-clean-dedupe rc=0 bloodjobs	bloodjobs-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bloodjobs-after_claim-dedupe rc=0 bloodjobs	bloodjobs-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	1	-
+bloodjobs-mid_work-dedupe rc=0 bloodjobs	bloodjobs-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	1	-
+bloodjobs-after_effect_before_ack-dedupe rc=0 bloodjobs	bloodjobs-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bloodjobs-after_output_before_ack-dedupe rc=0 bloodjobs	bloodjobs-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bloodjobs-lostack-dedupe rc=0 bloodjobs	bloodjobs-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+bloodjobs-clean-no-dedupe rc=0 bloodjobs	bloodjobs-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bloodjobs-after_claim-no-dedupe rc=0 bloodjobs	bloodjobs-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	1	-
+bloodjobs-mid_work-no-dedupe rc=0 bloodjobs	bloodjobs-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	1	-
+bloodjobs-after_effect_before_ack-no-dedupe rc=0 bloodjobs	bloodjobs-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bloodjobs-after_output_before_ack-no-dedupe rc=0 bloodjobs	bloodjobs-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bloodjobs-lostack-no-dedupe rc=0 bloodjobs	bloodjobs-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+--- /data/workspace/bp-bench/port/results/summary-bloodjobs.tsv
+adapter	cell	tag	mode	fault	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bloodjobs	bloodjobs-clean-dedupe	clean	dedupe	none	PASS	60	60	0	0	60	0	-
+bloodjobs	bloodjobs-after_claim-dedupe	after_claim	dedupe	after_claim	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-mid_work-dedupe	mid_work	dedupe	mid_work	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-after_effect_before_ack-dedupe	after_effect_before_ack	dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-after_output_before_ack-dedupe	after_output_before_ack	dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bloodjobs	bloodjobs-lostack-dedupe	lostack	dedupe	none	PASS	60	60	0	0	60	8	-
+bloodjobs	bloodjobs-clean-no-dedupe	clean	no-dedupe	none	PASS	60	60	0	0	60	0	-
+bloodjobs	bloodjobs-after_claim-no-dedupe	after_claim	no-dedupe	after_claim	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-mid_work-no-dedupe	mid_work	no-dedupe	mid_work	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-after_effect_before_ack-no-dedupe	after_effect_before_ack	no-dedupe	after_effect_before_ack	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-after_output_before_ack-no-dedupe	after_output_before_ack	no-dedupe	after_output_before_ack	PASS	60	60	0	0	60	0	-
+bloodjobs	bloodjobs-lostack-no-dedupe	lostack	no-dedupe	none	PASS	60	60	0	0	60	8	-
+adapter=bloodjobs version=blood-jobs 0.3.1 on Blood 0.0.26 port=8508 lease=2000 manifest=/data/workspace/bp-bench/data/manifest-60.json
+bloodjobs-takeover-after-no-dedupe rc=0 bloodjobs	bloodjobs-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bloodjobs-takeover-after-dedupe rc=0 bloodjobs	bloodjobs-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bloodjobs-takeover-before-no-dedupe rc=1 bloodjobs	bloodjobs-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bloodjobs-takeover-before-dedupe rc=0 bloodjobs	bloodjobs-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+--- /data/workspace/bp-bench/port/results/summary-takeover-bloodjobs.tsv
+adapter	cell	tag	mode	when	status	takeover	verdict	jobs	completed	held	dup_keys	accepted	queries	violations
+bloodjobs	bloodjobs-takeover-after-no-dedupe	takeover-after	no-dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-takeover-after-dedupe	takeover-after	dedupe	after	ok	yes	PASS	60	60	0	0	60	1	-
+bloodjobs	bloodjobs-takeover-before-no-dedupe	takeover-before	no-dedupe	before	ok	yes	FAIL	60	60	0	1	61	1	duplicate_effect_marked_completed
+bloodjobs	bloodjobs-takeover-before-dedupe	takeover-before	dedupe	before	ok	yes	PASS	60	60	0	0	60	1	-
+=== bloodjobs finished rc=0 2026-12-30T10:46:46Z

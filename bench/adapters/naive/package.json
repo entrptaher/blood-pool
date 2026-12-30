@@ -1,0 +1,7 @@
+{
+  "name": "naive",
+  "version": "1.0.0",
+  "private": true,
+  "description": "naive: negative control, no intent record and a blind retry",
+  "type": "module"
+}

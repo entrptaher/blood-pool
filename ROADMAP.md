@@ -1,5 +1,7 @@
 # Blood Pool roadmap
 
+> **Archive.** This document describes the pre-implementation proposal; it does not describe the shipped runtime, which is documented in [README.md](README.md).
+
 [Overview](README.md) / [Tracking issue #1](https://github.com/entrptaher/blood-pool/issues/1) / [Scope and design milestone](https://github.com/entrptaher/blood-pool/milestone/1)
 
 **The next decision is whose work to make easier.** Start with [#2](https://github.com/entrptaher/blood-pool/issues/2). A convincing incident report should explain what failed, how the team recovered, what it cost and why an existing fix was insufficient.

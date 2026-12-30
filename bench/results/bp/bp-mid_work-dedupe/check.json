@@ -1,0 +1,22 @@
+{
+  "cell": "/data/workspace/bp-bench/bp-results/bp-mid_work-dedupe",
+  "mode": "dedupe",
+  "jobs": 60,
+  "states": {
+    "completed": 60
+  },
+  "accepted_effects": 60,
+  "unique_effect_keys": 60,
+  "duplicate_effect_keys": 0,
+  "receiver": {
+    "accepted": 60,
+    "duplicate": 0,
+    "ack_dropped": 0,
+    "query_found": 0,
+    "query_missing": 0
+  },
+  "worker_attempts": 61,
+  "held": 0,
+  "violations": [],
+  "verdict": "PASS"
+}

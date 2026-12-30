@@ -1,0 +1,8 @@
+{
+  "extends": "../../../tsconfig.json",
+  "include": [
+    "../../../src/db/migrate.ts",
+    "../../../src/core/store.ts",
+    "../../../src/effects/index.ts"
+  ]
+}

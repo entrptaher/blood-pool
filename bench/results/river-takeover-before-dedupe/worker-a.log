@@ -1,0 +1,4 @@
+submitted 60
+time=2026-12-30T10:36:28.130Z level=WARN msg="leadership.Elector: Current leader stepping down because the reelection deadline elapsed" client_id=instabox-dev-2_2026_12_30T10_35_37_218146
+time=2026-12-30T10:36:28.130Z level=WARN msg="jobexecutor.JobExecutor: Job appears to be stuck" job_id=1 kind=gharchive_enrich timeout=20s
+worker drained

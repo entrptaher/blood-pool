@@ -1,0 +1,6 @@
+pg-boss 12.43.0 + intent record (Node, pg 8.23.1)
+measured: pg-boss 12.43.0 and pg 8.23.1, resolved from /data/workspace/bp-bench/node_modules
+build: none; `adapter` is a Node ESM program, package.json declares both dependencies
+added: an `intents` table written through the same claim fence, queried before any resend
+database: postgres://bp:bp@127.0.0.1:5432/bp_pgboss_intent
+source: /data/workspace/bp-bench/suite/adapters/pgboss_intent/adapter

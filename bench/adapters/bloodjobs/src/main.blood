@@ -1,0 +1,559 @@
+namespace bloodjobs
+
+const QUEUE: str = "gharchive-enrich"
+const KIND: str = "gharchive-enrich"
+const WORKER_ID: str = "bloodjobs-worker"
+const LEASE_NS: i64 = 10_000_000_000
+const MAX_ATTEMPTS: i64 = 25
+
+const BP_OUTPUTS_DDL: str = """
+    CREATE TABLE IF NOT EXISTS bp_outputs (
+        job_pk INTEGER PRIMARY KEY,
+        job_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        digest TEXT,
+        updated_at_ns INTEGER NOT NULL
+    )
+"""
+
+@derive(std.Json)
+struct Envelope {
+    pub job_id: str,
+    pub workload: str,
+    pub input_uri: str,
+    pub input_sha256: str,
+    pub effect_key: str,
+    pub submit_ts_ns: i64,
+    pub attempt_hint: i64,
+}
+
+@derive(std.Json)
+struct EffectBody {
+    pub effect_key: str,
+    pub job_id: str,
+    pub canonical: str,
+}
+
+@derive(std.Json)
+struct DumpRow {
+    pub job_id: str,
+    pub state: str,
+    pub digest: Option<str>,
+}
+
+@derive(sql.Row)
+struct OutRow {
+    pub job_id: str,
+    pub state: str,
+    pub digest: Option<str>,
+}
+
+@derive(sql.Row)
+struct JobLite {
+    pub id: i64,
+    pub args_json: str,
+    pub state: str,
+}
+
+struct Cfg {
+    store: str,
+    out: str,
+    addr: std.sys.SocketAddr,
+    fault: str,
+    fault_after: u64,
+}
+
+struct Wire {
+    status: u64,
+    found: bool,
+    digest: Option<str>,
+}
+
+struct Step {
+    outcome: jobs.Outcome,
+    hits: u64,
+}
+
+enum EffectOutcome {
+    Landed(str),
+    NeverLanded,
+    Unknown,
+}
+
+@derive(Show)
+enum Fail {
+    Msg(str),
+}
+
+// ---------------------------------------------------------------- configuration
+
+fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
+    std.sys.Env.var(name) ?? fallback
+}
+
+fn parse_base(base: str) -> std.sys.SocketAddr fails { std.Malformed } {
+    let off: u64 = if base.starts_with("http://") { 7u64 } else { 0u64 }
+    let hp = base[off..]
+    let cut = std.bytes.find_byte(hp, 0, hp.len(), 47)
+    std.sys.SocketAddr.parse(hp[..cut])?
+}
+
+fn load_cfg() -> Cfg needs { std.sys.Env } fails { std.Malformed } {
+    let store = env_or("BP_STORE", "/data/workspace/bp-bench/stores/bloodjobs")
+    let out = env_or("BP_OUT", "/tmp/bp-out")
+    let base = env_or("BP_RECEIVER_URL", "http://127.0.0.1:8099")
+    let fault = env_or("BP_FAULT", "")
+    let fa = env_or("BP_FAULT_AFTER", "1")
+    let fault_after = std.num.parse_u64(fa) catch { _ => 1u64 }
+    Cfg {
+        store: store
+        out: out
+        addr: parse_base(base)?
+        fault: fault
+        fault_after: fault_after
+    }
+}
+
+// ---------------------------------------------------------------- ledgers and fault points
+
+fn ledger(cfg: Cfg, name: str, line: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(cfg.out, name)
+    let fd = std.sys.Fs.open(path, .Append)?
+    defer { std.sys.Fs.close(move fd) ?? () }
+    let b = std.bytes.Bytes.new()
+    b.push_str(line)
+    b.push_byte(10)
+    std.sys.Fs.write_all(fd, b.view_of())?
+}
+
+fn attempt_line(cfg: Cfg, job_id: str, attempt: i64, phase: str)
+    needs { std.sys.Fs, std.sys.Clock } fails { Fail } {
+    let ts = jobs.now_utc_ns() / 1_000_000
+    let line = "{\"ts\":${ts},\"job_id\":\"${job_id}\",\"attempt\":${attempt},\"phase\":\"${phase}\"}"
+    ledger(cfg, "attempts.jsonl", line) catch { e => fail .Msg("attempts ledger: ${e}") }
+}
+
+fn fault_point(cfg: Cfg, name: str, hits: u64) -> u64
+    needs { std.sys.Process, std.sys.Stdio } {
+    if cfg.fault != name { return hits }
+    let next = hits + 1
+    if next >= cfg.fault_after {
+        std.sys.Process.kill(std.sys.Process.pid().to_u64(), 9) catch { e => std.sys.Stdio.eprintln("kill failed: ${e}") }
+    }
+    next
+}
+
+// ---------------------------------------------------------------- canonical form
+
+fn hex_lower(d: [u8]) -> str fails { std.Malformed } {
+    let out = std.bytes.Bytes.with_capacity(d.len() * 2)
+    for b in d {
+        let hi = b >> 4
+        let lo = b & 15
+        out.push_byte(if hi < 10 { 48 + hi } else { 87 + hi })
+        out.push_byte(if lo < 10 { 48 + lo } else { 87 + lo })
+    }
+    out.to_str()?
+}
+
+fn is_blank(line: [u8]) -> bool {
+    for b in line {
+        if b != 32 && b != 9 && b != 13 && b != 10 { return false }
+    }
+    true
+}
+
+fn canonical(data: [u8]) -> str {
+    let total: u64 = 0
+    let counts = std.Map.new<str, u64>()
+    let at: u64 = 0
+    while at < data.len() {
+        let start = at
+        let end = std.bytes.next_line(data, mut at)
+        let line = data[start..end]
+        if !is_blank(line) {
+            total += 1
+            let t = try { std.json.Cursor.new(line).opt_str("type")? } catch { _ => .None }
+            if t is .Some(name) {
+                let prev = counts.lookup(name) ?? 0u64
+                counts.insert(name.clone(), prev + 1)
+            }
+        }
+    }
+    let keys: Vec<str> = []
+    for k in counts.keys_view() {
+        keys.push(k.clone())
+    }
+    keys.sort()
+    let out = std.bytes.Bytes.new()
+    out.push_str("total=")
+    out.push_u64(total)
+    out.push_str(";")
+    for k in keys {
+        out.push_str(k)
+        out.push_str("=")
+        out.push_u64(counts.lookup(k) ?? 0u64)
+        out.push_str(";")
+    }
+    out.to_str() catch { _ => "" }
+}
+
+// ---------------------------------------------------------------- HTTP over raw TCP
+
+fn pct_encode(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let n = s.len()
+    let i: u64 = 0
+    while i < n {
+        let b = s.byte(i)
+        let ok = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+            || b == 45 || b == 95 || b == 46 || b == 126
+        if ok {
+            out.push_byte(b)
+        } else {
+            out.push_byte(37)
+            let hi = b >> 4
+            let lo = b & 15
+            out.push_byte(if hi < 10 { 48 + hi } else { 87 + hi })
+            out.push_byte(if lo < 10 { 48 + lo } else { 87 + lo })
+        }
+        i += 1
+    }
+    out.to_str() catch { _ => "" }
+}
+
+fn parse_hex(s: [u8]) -> u64 fails { std.Malformed } {
+    let n: u64 = 0
+    let any = false
+    for b in s {
+        let d: u64 = if b >= 48 && b <= 57 { (b - 48).to_u64() }
+            else if b >= 97 && b <= 102 { (b - 87).to_u64() }
+            else if b >= 65 && b <= 70 { (b - 55).to_u64() }
+            else { fail std.Malformed { at: 0u64 } }
+        n = n * 16 + d
+        any = true
+    }
+    if !any { fail std.Malformed { at: 0u64 } }
+    n
+}
+
+fn dechunk(raw: [u8]) -> std.bytes.Bytes fails { std.Malformed } {
+    let out = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < raw.len() {
+        let eol = std.bytes.find(raw, at, raw.len(), b"\r\n")
+        if eol >= raw.len() { break }
+        let semi = std.bytes.find_byte(raw, at, eol, 59)
+        let n = parse_hex(raw[at..semi])?
+        at = eol + 2
+        if n == 0 { break }
+        if at + n > raw.len() { break }
+        out.push_bytes(raw[at..at + n])
+        at = at + n + 2
+    }
+    out
+}
+
+fn http_do(addr: std.sys.SocketAddr, method: str, path: str, body: Option<str>) -> Wire
+    needs { std.sys.Net }
+    fails { std.sys.IoError, std.Malformed, std.NotFound, std.json.Bad, std.Overflow } {
+    let fd = std.sys.Net.connect(addr, .None)?
+    defer { std.sys.Net.close(move fd) ?? () }
+    let host = addr.text()
+    let req = std.bytes.Bytes.new()
+    req.push_str("${method} ${path} HTTP/1.1\r\n")
+    req.push_str("Host: ${host}\r\n")
+    req.push_str("Connection: close\r\n")
+    if body is .Some(b) {
+        req.push_str("Content-Type: application/json\r\n")
+        req.push_str("Content-Length: ${b.len()}\r\n")
+    }
+    req.push_str("\r\n")
+    if body is .Some(b) {
+        req.push_str(b)
+    }
+    std.sys.Net.send(fd, req.view_of())?
+    let buf = std.bytes.Bytes.with_capacity(8192)
+    while true {
+        let n = std.sys.Net.recv_upto(fd, mut buf, 65536)?
+        if n == 0 { break }
+    }
+    let raw = buf.view_of()
+    let sep = std.bytes.find(raw, 0, raw.len(), b"\r\n\r\n")
+    if sep >= raw.len() { fail std.NotFound {} }
+    let head = buf.to_str_range(0, sep)?
+    let bodyv = raw[sep + 4..]
+    let sp = std.bytes.find_byte(head, 0, head.len(), 32)
+    let rest = head[sp + 1..]
+    let sp2 = std.bytes.find_byte(rest, 0, rest.len(), 32)
+    let status = std.num.parse_u64(rest[..sp2])?
+    let chunked = std.bytes.find(head, 0, head.len(), b"chunked") < head.len()
+    let bodybytes = std.bytes.Bytes.new()
+    if chunked {
+        let d = dechunk(bodyv)?
+        bodybytes.push_bytes(d.view_of())
+    } else {
+        bodybytes.push_bytes(bodyv)
+    }
+    let cur = std.json.Cursor.new(bodybytes.view_of())
+    let found_opt: Option<bool> = cur.opt_bool("found") catch { _ => .None }
+    let digest: Option<str> = cur.opt_str("digest") catch { _ => .None }
+    Wire { status: status, found: found_opt ?? false, digest: digest }
+}
+
+fn post_effect(addr: std.sys.SocketAddr, key: str, job_id: str, canon: str) -> EffectOutcome
+    needs { std.sys.Net } {
+    let body = std.json.encode(EffectBody {
+        effect_key: key.clone()
+        job_id: job_id.clone()
+        canonical: canon.clone()
+    })
+    let w = try { http_do(addr, "POST", "/effect", .Some(body))? } catch { _ => return .Unknown }
+    if w.status < 200 || w.status >= 300 { return .Unknown }
+    match w.digest {
+        .Some(d) => .Landed(d)
+        .None => .Unknown
+    }
+}
+
+fn query_effect(addr: std.sys.SocketAddr, key: str) -> EffectOutcome needs { std.sys.Net } {
+    let path = "/effect?key=${pct_encode(key)}"
+    let w = try { http_do(addr, "GET", path, .None)? } catch { _ => return .Unknown }
+    if w.status < 200 || w.status >= 300 { return .Unknown }
+    if !w.found { return .NeverLanded }
+    match w.digest {
+        .Some(d) => .Landed(d)
+        .None => .Unknown
+    }
+}
+
+fn resolve_effect(addr: std.sys.SocketAddr, key: str, job_id: str, canon: str, attempt: i64)
+    -> EffectOutcome needs { std.sys.Net } {
+    let stage: EffectOutcome = .NeverLanded
+    if attempt > 1 {
+        stage = query_effect(addr, key)
+    }
+    match stage {
+        .Landed(d) => .Landed(d)
+        .Unknown => .Unknown
+        .NeverLanded => {
+            let sent = post_effect(addr, key, job_id, canon)
+            match sent {
+                .Landed(d) => .Landed(d)
+                .NeverLanded => .Unknown
+                .Unknown => {
+                    let q = query_effect(addr, key)
+                    match q {
+                        .Landed(d) => .Landed(d)
+                        .Unknown => .Unknown
+                        .NeverLanded => post_effect(addr, key, job_id, canon)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- durable output row
+
+fn get_output(pk: i64) -> Option<OutRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT job_id, state, digest FROM bp_outputs WHERE job_pk = $pk".query_opt<OutRow>()?
+}
+
+fn put_output(lease: jobs.Lease, job_id: str, state: str, digest: Option<str>) -> bool
+    needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let pk = lease.job_id
+    let gen = lease.claim_generation
+    let wid = lease.worker_id.clone()
+    let now = jobs.now_utc_ns()
+    sql.tx_write { tx =>
+        let own = tx.scalar<i64>(sql"""
+            SELECT count(*) FROM blood_jobs
+            WHERE id = $pk AND state = 'running' AND claim_generation = $gen
+              AND worker_id = $wid AND lease_until_ns > $now
+        """)?
+        if own == 0 { return false }
+        let _ = tx.exec(sql"""
+            INSERT INTO bp_outputs (job_pk, job_id, state, digest, updated_at_ns)
+            VALUES ($pk, $job_id, $state, $digest, $now)
+            ON CONFLICT (job_pk) DO UPDATE SET
+                state = EXCLUDED.state,
+                digest = EXCLUDED.digest,
+                updated_at_ns = EXCLUDED.updated_at_ns
+        """)?
+        true
+    }?
+}
+
+// ---------------------------------------------------------------- job handler
+
+fn run_one_inner(job: jobs.Job, cfg: Cfg, hits: u64) -> Step
+    needs { sql.Db, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio }
+    fails { Fail } {
+    let env = std.json.decode<Envelope>(job.args_json) catch { e => return Step { outcome: .Discard("bad args json"), hits: hits } }
+    let .Some(lease) = job.lease() else { return Step { outcome: .Discard("no lease"), hits: hits } }
+    let jid = env.job_id.clone()
+
+    attempt_line(cfg, jid.clone(), job.attempt, "claimed")?
+    let h1 = fault_point(cfg, "after_claim", hits)
+
+    let existing = get_output(job.id) catch { e => fail .Msg("get_output: ${e}") }
+    if existing is .Some(row) {
+        attempt_line(cfg, jid.clone(), job.attempt, "acked_from_output")?
+        if row.state == "completed" {
+            return Step { outcome: .Ok, hits: h1 }
+        }
+        return Step { outcome: .Discard("output row already terminal"), hits: h1 }
+    }
+
+    let off: u64 = if env.input_uri.starts_with("file://") { 7u64 } else { 0u64 }
+    let path = env.input_uri[off..]
+    let data = std.sys.Fs.read(path) catch { e => fail .Msg("read input: ${e}") }
+    let sha = hex_lower(std.crypto.sha256(data)) catch { e => fail .Msg("sha256: ${e}") }
+    if sha != env.input_sha256 {
+        let _ = put_output(lease, jid.clone(), "failed_permanent", .None) catch { e => fail .Msg("put_output: ${e}") }
+        attempt_line(cfg, jid.clone(), job.attempt, "failed_permanent")?
+        return Step { outcome: .Discard("input sha256 mismatch"), hits: h1 }
+    }
+    let canon = canonical(data)
+    let h2 = fault_point(cfg, "mid_work", h1)
+
+    let out = resolve_effect(cfg.addr, env.effect_key.clone(), jid.clone(), canon, job.attempt)
+    match out {
+        .Landed(digest) => {
+            let h3 = fault_point(cfg, "after_effect_before_ack", h2)
+            let _ = put_output(lease, jid.clone(), "completed", .Some(digest)) catch { e => fail .Msg("put_output: ${e}") }
+            let h4 = fault_point(cfg, "after_output_before_ack", h3)
+            attempt_line(cfg, jid.clone(), job.attempt, "completed")?
+            std.sys.Stdio.eprintln("job ${jid} attempt=${job.attempt} completed")
+            return Step { outcome: .Ok, hits: h4 }
+        }
+        _ => {
+            let _ = put_output(lease, jid.clone(), "held", .None) catch { e => fail .Msg("put_output: ${e}") }
+            attempt_line(cfg, jid.clone(), job.attempt, "held")?
+            std.sys.Stdio.eprintln("job ${jid} attempt=${job.attempt} held")
+            return Step { outcome: .Discard("effect outcome unknown"), hits: h2 }
+        }
+    }
+}
+
+fn run_one(job: jobs.Job, cfg: Cfg, mut hits: u64) -> jobs.Outcome
+    needs { sql.Db, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio } {
+    let r = try { run_one_inner(job, cfg, hits)? }
+    match r {
+        .Ok(s) => {
+            hits = s.hits
+            s.outcome
+        }
+        .Err(e) => {
+            std.sys.Stdio.eprintln("handler internal error: ${e}")
+            .Retry("handler internal error")
+        }
+    }
+}
+
+// ---------------------------------------------------------------- commands
+
+fn cmd_reset(cfg: Cfg) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Fs.remove_tree(cfg.store)?
+    std.sys.Fs.make_dir_all(cfg.store)?
+    std.sys.Fs.make_dir_all(cfg.out)?
+    std.sys.Stdio.eprintln("reset store=${cfg.store}")
+}
+
+fn cmd_submit(cfg: Cfg, manifest_path: str)
+    needs { sql.Db, std.sys.Clock, std.sys.Fs, std.sys.Stdio }
+    fails { sql.Error, jobs.Error, std.sys.IoError, std.json.Bad, std.Malformed } {
+    let text = std.sys.Fs.read_text(manifest_path)?
+    let envs = std.json.decode<Vec<Envelope>>(text)?
+    let opts = jobs.InsertOptions {
+        queue: QUEUE
+        priority: 0
+        max_attempts: MAX_ATTEMPTS
+        scheduled_at_ns: .None
+        unique: .None
+        tags: []
+    }
+    let n: u64 = 0
+    for env in envs {
+        let jid = env.job_id.clone()
+        let ekey = env.effect_key.clone()
+        let _ = jobs.insert_with(KIND, env, opts)?
+        let ts = jobs.now_utc_ns() / 1_000_000
+        ledger(cfg, "submissions.jsonl", "{\"ts\":${ts},\"job_id\":\"${jid}\",\"effect_key\":\"${ekey}\"}")?
+        n = n + 1
+    }
+    std.sys.Stdio.eprintln("submitted ${n} jobs from ${manifest_path}")
+}
+
+fn cmd_worker(cfg: Cfg)
+    needs { sql.Db, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio }
+    fails { sql.Error, jobs.Error } {
+    let policy = jobs.BackoffPolicy.Fixed(0u64)
+    let hits: u64 = 0
+    let rounds: u64 = 0
+    let total: u64 = 0
+    while rounds < 64 {
+        rounds = rounds + 1
+        let _ = jobs.rescue_stuck_in_queue(QUEUE, jobs.now_utc_ns(), 1000, policy)?
+        let stats = jobs.drain_queue_at(QUEUE, WORKER_ID, LEASE_NS, policy, jobs.now_utc_ns(), 1000000u64, |job| run_one(job, cfg, mut hits))?
+        total = total + stats.claimed
+        if stats.claimed == 0 { break }
+    }
+    std.sys.Stdio.eprintln("worker drained claimed=${total} fault_hits=${hits}")
+}
+
+fn map_state(s: str) -> str {
+    if s == "available" || s == "scheduled" || s == "retryable" { return "pending" }
+    if s == "running" { return "running" }
+    if s == "completed" { return "completed" }
+    if s == "discarded" || s == "cancelled" { return "failed_permanent" }
+    "pending"
+}
+
+fn cmd_dump() needs { sql.Db, std.sys.Stdio } fails { sql.Error, std.json.Bad, std.sys.IoError } {
+    let rows = sql"SELECT id, args_json, state FROM blood_jobs ORDER BY id".query_as<JobLite>()?
+    let out = std.bytes.Bytes.new()
+    for r in rows {
+        let env = std.json.decode<Envelope>(r.args_json) catch { e => continue }
+        let o = get_output(r.id)?
+        let state = match o {
+            .Some(row) => row.state
+            .None => map_state(r.state)
+        }
+        let digest: Option<str> = match o {
+            .Some(row) => row.digest
+            .None => .None
+        }
+        out.push_str(std.json.encode(DumpRow { job_id: env.job_id, state: state, digest: digest }))
+        out.push_byte(10)
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+}
+
+pub fn main()
+    fails { std.sys.IoError, sql.Error, jobs.Error, std.Malformed, std.NotFound, std.json.Bad, std.Overflow, std.os.Errno, Fail } {
+    provide { std.sys.Host } {
+        let cfg = load_cfg()?
+        let cmd = std.sys.Env.arg(0) ?? ""
+        if cmd == "reset" {
+            cmd_reset(cfg)?
+            return
+        }
+        let dbpath = std.path.join(cfg.store, "bloodjobs.db")
+        provide { sql.sqlite.Open(dbpath, .{}) } {
+            let _ = jobs.migrate()?
+            sql.exec_script(BP_OUTPUTS_DDL)?
+            if cmd == "submit" {
+                cmd_submit(cfg, std.sys.Env.arg(1) ?? "")?
+            } else if cmd == "worker" {
+                cmd_worker(cfg)?
+            } else if cmd == "dump" {
+                cmd_dump()?
+            } else {
+                std.sys.Stdio.eprintln("usage: adapter reset|submit <manifest>|worker|dump")
+                std.sys.Process.exit(2)
+            }
+        }
+    }
+}
