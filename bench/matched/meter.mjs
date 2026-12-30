@@ -37,7 +37,11 @@ function group(override, ...defaults) {
   let peak = initial;
   const start = cpu();
   return {
-    sample() { peak = Math.max(peak, memory()); },
+    sample() {
+      const current = memory();
+      peak = Math.max(peak, current);
+      return current;
+    },
     stop() {
       const delta = cpu() - start;
       if (!(delta >= 0 && Number.isFinite(peak))) throw new Error('Invalid counters at ' + cgroup);
@@ -54,12 +58,14 @@ export function startMeter() {
     slice + '/postgresql@17-main.service');
   const redis = group(process.env.BP_REDIS_CGROUP, slice + '/redis-server.service', slice + '/redis.service');
   const app = group(process.env.BP_APP_CGROUP);
-  let peak = 0, samples = 0;
+  let peak = 0, combined = 0, samples = 0;
   function sample() {
     peak = Math.max(peak, process.memoryUsage.rss());
-    app?.sample();
-    postgres?.sample();
-    redis?.sample();
+    // Combine charges at the same sample, never sum independent peaks.
+    const appBytes = app?.sample() ?? 0;
+    const pgBytes = postgres?.sample() ?? 0;
+    const redisBytes = redis?.sample() ?? 0;
+    combined = Math.max(combined, appBytes + pgBytes + redisBytes);
     samples++;
   }
   sample();
@@ -76,6 +82,7 @@ export function startMeter() {
     sample();
     return {
       elapsedMs, samples, nodeCpuMs, childCpuMs: round(childCpuMs), cpuMs: round(nodeCpuMs + childCpuMs),
+      peakCombinedMiB: mib(combined), // All enabled cgroups, including their page cache.
       peakRssMiB: mib(peak), // Sampled Node process only, including worker threads.
       // Optional cgroup view overlaps cpuMs. It excludes jobs in separate scopes.
       app: app?.stop() ?? null, postgres: postgres?.stop() ?? null, redis: redis?.stop() ?? null,

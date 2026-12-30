@@ -93,3 +93,26 @@ Object.entries(names).forEach(([id, label], i) => {
   matrix.push(text(736, y, passed + '/16', passed === 16 ? mint : ink, 17, 600, 'end'));
 });
 save('recovery', 'Recovery by setup. Each square represents 60 jobs. Only Blood Pool passed all 16 tests.', 402, matrix);
+
+// The embedded schedule uses a different batch size and measures total cgroup memory.
+const storage = JSON.parse(execFileSync(process.execPath, [fileURLToPath(here('../embedded/check.mjs'))]));
+const bars = [
+  text(24, 36, 'Small jobs per second', ink, 21, 700),
+  rect(445, 21, 18, 16, '#90a6be'), text(471, 35, 'Individual', ink, 16),
+  rect(580, 21, 18, 16, '#ff667e'), text(606, 35, 'Batches of 8', ink, 16),
+  rect(24, 57, 712, 1, '#344352'),
+];
+const engines = { postgres: 'PostgreSQL', memory: 'PGlite memory', disk: 'PGlite disk' };
+const rates = storage.result.filter(r => r.task === 'queue');
+const fastest = Math.max(...rates.map(r => r.jobsPerSecond));
+Object.entries(engines).forEach(([backend, label], i) => {
+  const y = 78 + i * 72;
+  bars.push(text(24, y + 26, label, ink, 17, 600));
+  ['bp-stock', 'bp-batch'].forEach((kind, k) => {
+    const { jobsPerSecond } = rates.find(r => r.backend === backend && r.kind === kind);
+    bars.push(rect(185, y + 24 * k, 462, 17, '#233241'),
+      rect(185, y + 24 * k, Math.round(462 * jobsPerSecond / fastest), 17, k ? '#ff667e' : '#90a6be'),
+      text(736, y + 15 + 24 * k, Math.round(jobsPerSecond).toLocaleString('en-US'), ink, 18, 600, 'end'));
+  });
+});
+save('storage', 'Small jobs per second at concurrency eight. Median of three runs.', 288, bars);

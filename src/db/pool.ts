@@ -12,9 +12,17 @@ export interface Db {
   query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<QueryResult<T>>;
 }
 
-export type Pool = pg.Pool;
+/** Session operations shared by server-backed pools and single-session PGlite. */
+interface Session {
+  query<T extends pg.QueryResultRow = any>(text: string, values?: unknown[]): Promise<{ rows: T[]; rowCount: number | null }>;
+}
 
-export function createPool(connectionString: string | undefined = process.env.DATABASE_URL): Pool {
+export interface Pool extends Session {
+  connect(): Promise<Session & { release(error?: Error | boolean): void }>;
+  end(): Promise<void>;
+}
+
+export function createPool(connectionString: string | undefined = process.env.DATABASE_URL): pg.Pool {
   if (!connectionString) throw new Error('DATABASE_URL is not set');
   return new pg.Pool({
     connectionString,
@@ -50,7 +58,7 @@ export async function query<T = Record<string, unknown>>(
 ): Promise<QueryResult<T>> {
   // Only stable SQL shapes can be named. Opt in on connections that support
   // session-scoped prepared statements (some transaction poolers do not).
-  if (statement && process.env.BP_PREPARED === '1') {
+  if (statement && process.env.BP_PREPARED === '1' && pool instanceof pg.Pool) {
     return (await pool.query({ name: statement, text, values })) as unknown as QueryResult<T>;
   }
   return (await pool.query(text, values)) as unknown as QueryResult<T>;

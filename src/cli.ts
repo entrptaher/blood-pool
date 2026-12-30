@@ -4,13 +4,14 @@
  * api run local code. Exit codes: 0 success, 1 error response or runtime failure, 2 bad usage.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve as resolvePath } from 'node:path';
 import { createApiServer } from './api/server.js';
-import { buildDrivers, ConfigError, loadManifests, readRuntimeEnv } from './api/config.js';
+import { buildDrivers, ConfigError, loadManifests, PACKAGE_ROOT, readRuntimeEnv } from './api/config.js';
 import { createEffectStore, createJobStore } from './core/store.js';
 import { migrate } from './db/migrate.js';
 import { closePool, createPool } from './db/pool.js';
 import { createOlostepSandbox } from './sandbox/olostep.js';
-import { createSandbox } from './sandbox/index.js';
+import { createSandbox, requiredBoundaries } from './sandbox/index.js';
 
 class UsageError extends Error {}
 class CliError extends Error {}
@@ -22,8 +23,9 @@ const USAGE = `usage:
   bp steps <job-id> | bp effects <job-id> | bp events <job-id>
   bp resolve <effect-key> --decision confirm|resend|abandon --reason <text> --operator <name> [--receipt <json|@file>]
   bp capabilities
+  bp local [--dir <data-directory>]
   bp migrate | bp worker | bp api
-  --json on any command prints machine-readable output`;
+  --json on client commands and migrate prints machine-readable output`;
 
 function parseArgs(args: string[], valueFlags: string[], boolFlags: string[] = ['json']) {
   const flags = new Map<string, string[]>();
@@ -269,6 +271,53 @@ function forceExitSoon(): void {
   setTimeout(() => process.exit(0), 10_000).unref();
 }
 
+// One process owns the database. Separate API and worker processes still use PostgreSQL.
+async function local(args: string[]): Promise<void> {
+  const { flags, positionals } = parseArgs(args, ['dir'], []);
+  if (positionals.length || flag(flags, 'dir') === '') throw new UsageError('usage: bp local [--dir <path>]');
+  const path = flag(flags, 'dir') ?? '.blood-pool';
+  if (!path.trim() || path.includes('://')) throw new UsageError('--dir must be a local directory');
+  const dataDir = resolvePath(path);
+  const vm = process.env.BP_OLOSTEP_BIN;
+  const cfg = readRuntimeEnv();
+  const adaptersDir = process.env.BP_ADAPTERS_DIR ?? join(PACKAGE_ROOT, 'examples', vm ? 'offline' : 'local');
+  const drivers = buildDrivers(loadManifests(adaptersDir));
+  const { createRuntime } = await import('./index.js');
+  const { createEmbeddedPool } = await import('./db/embedded.js');
+  const stop = untilSignal();
+  const pool = await createEmbeddedPool(dataDir);
+  let runtime: ReturnType<typeof createRuntime> | undefined;
+  try {
+    await migrate(pool);
+    runtime = createRuntime({ ...cfg, adaptersDir, pool, drivers, olostepBinary: vm });
+    // The built-in size example needs the untrusted Linux sandbox. Fail here
+    // instead of accepting jobs that the worker would decline indefinitely.
+    if (vm === undefined && process.env.BP_ADAPTERS_DIR === undefined) {
+      const caps = await runtime.sandbox.probe();
+      const missing = requiredBoundaries('untrusted', cfg.allowDegradedIsolation).filter(k => !caps[k]);
+      if (missing.length) {
+        throw new CliError('Local sandbox unavailable (' + missing.join(', ') +
+          '). Use npm run try or openLocalQueue() for Node-only execution. See docs/operations.md.');
+      }
+    }
+    const api = createApiServer({
+      store: runtime.store, effects: runtime.effectStore, sandbox: runtime.sandbox,
+      port: cfg.apiPort, host: '127.0.0.1',
+    });
+    await api.start();
+    try {
+      await runtime.start();
+      out(`bp local listening at http://127.0.0.1:${api.port} (PGlite: ${dataDir})`);
+      await stop;
+    } finally {
+      await api.stop();
+    }
+  } finally {
+    if (runtime) await runtime.stop();
+    else await pool.end();
+  }
+}
+
 async function worker(args: string[]): Promise<void> {
   parseArgs(args, []);
   const cfg = readRuntimeEnv();
@@ -348,6 +397,7 @@ async function main(): Promise<void> {
     case 'resolve': return resolve(rest);
     case 'capabilities': return capabilities(rest);
     case 'migrate': return migrateCommand(rest);
+    case 'local': return local(rest);
     case 'worker': return worker(rest);
     case 'api': return api(rest);
     case 'help':

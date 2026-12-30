@@ -1,4 +1,4 @@
-// Run one real queued job in a disposable Postgres schema.
+// Run one real queued job using in-memory PGlite or a disposable Postgres schema.
 // Default: the bundled SDK adapter and a loopback receiver. BP_OLOSTEP_BIN: offline guest.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -15,13 +15,12 @@ import { migrate } from '../dist/db/migrate.js';
 import { createHttpDriver } from '../dist/effects/index.js';
 
 const db = process.env.DATABASE_URL;
-if (!db) throw new Error('Set DATABASE_URL to a disposable Postgres database');
 const vm = process.env.BP_OLOSTEP_BIN;
 const schema = 'bp_demo_' + randomBytes(10).toString('hex');
-const admin = createPool(db);
-const url = new URL(db);
-url.searchParams.set('options', '-c search_path=' + schema);
-const pool = createPool(url.href);
+const url = db ? new URL(db) : undefined;
+url?.searchParams.set('options', '-c search_path=' + schema);
+const admin = db ? createPool(db) : undefined;
+const pool = url ? createPool(url.href) : await (await import('../dist/db/embedded.js')).createEmbeddedPool();
 const root = await mkdtemp(join(tmpdir(), 'bp-demo-'));
 const deliveries = [];
 const receiver = createServer(async (req, res) => {
@@ -33,9 +32,11 @@ const receiver = createServer(async (req, res) => {
 let runtime;
 let created = false;
 try {
-  await admin.query('create schema ' + schema);
-  created = true;
-  assert.equal((await pool.query('select current_schema() as name')).rows[0].name, schema);
+  if (admin) {
+    await admin.query('create schema ' + schema);
+    created = true;
+    assert.equal((await pool.query('select current_schema() as name')).rows[0].name, schema);
+  }
   await migrate(pool);
   const drivers = new Map();
   if (vm === undefined) {
@@ -78,7 +79,7 @@ try {
     if (created) await admin.query('drop schema ' + schema + ' cascade');
   } finally {
     receiver.close();
-    await admin.end();
+    await admin?.end();
     await rm(root, { recursive: true, force: true });
   }
 }

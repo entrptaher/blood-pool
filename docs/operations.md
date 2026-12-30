@@ -18,13 +18,62 @@ what the code in `src/` does; where a behaviour was checked by running it, see
 
 ## Local setup
 
-Use Node.js 22.6+ and a development PostgreSQL 14+ database owned by your role. Replace the sample database URL with your own. In a source checkout, run `npm ci` and `npm run build`. In the commands below, `bp` stands for `node dist/cli.js`.
+Run `npm ci` and `npm run build` with Node.js 22.6+ in a source checkout. In this guide, `bp` means `node dist/cli.js`.
 
-For a disposable in-process example, run `npm run try` with local Docker. It ignores `DATABASE_URL` and uses its own PostgreSQL container. For a full worker, set `DATABASE_URL` and choose one of the following modes.
+| I want to… | Run | Storage |
+| --- | --- | --- |
+| See a lost webhook reply recovered | `npm run try` | Temporary in-memory PGlite |
+| Use the queue from my Node app | `openLocalQueue('./.blood-pool')` | Local PGlite directory |
+| Run a sandboxed worker and API together | `npm run local` | Local PGlite directory |
+| Run separate API and worker processes | [Start both services](#run-persistent-jobs) | PostgreSQL 14+ |
+
+### Embedded queue
+
+Save this as `example.mjs` in the project root and run `node example.mjs`. It runs trusted code in the calling process. No sandbox or background worker starts. Your code claims and completes each job.
+
+```js
+import { openLocalQueue } from './dist/local.js';
+
+const queue = await openLocalQueue('./.blood-pool');
+try {
+  const { job } = await queue.jobs.submit({
+    adapter: 'count', submission_key: 'report-42', payload: { words: ['one', 'two'] },
+  });
+  const claim = await queue.jobs.claim('my-worker', 30, { adapters: ['count'] });
+  if (claim) {
+    const result = await queue.jobs.complete(claim, { count: claim.job.payload.words.length });
+    if (!result.ok) throw new Error('Lost the lease');
+  }
+  console.log(await queue.jobs.getJob(job.job_id));
+} finally {
+  await queue.close();
+}
+```
+
+Omit the directory for a fresh in-memory queue that disappears on close. A disk directory must be new, empty or created by Blood Pool. Reopening it restores jobs, steps and receipts. Each database has one session. Run **one owner per directory** on a local filesystem. Never share it across containers, hosts or network mounts. Keep it outside directories visible to adapters. Close the queue before switching processes.
+
+After an abrupt exit on macOS, a `.bp-lock` file may remain. Check the PID in that file and verify the owner has exited before removing the lock. Use server PostgreSQL for independent workers, high availability or recovery requirements beyond the [tested scenarios](../bench/embedded/README.md).
+
+### Local worker
+
+On a [Linux sandbox host](#linux-sandbox), run `npm run local`. On a configured [Apple Silicon VM host](#offline-vm), set `BP_OLOSTEP_BIN` first. This command starts the loopback API and worker with one PGlite database. It ignores `DATABASE_URL` and `BP_API_HOST`. The default directory is `.blood-pool` under the current working directory. To change it, use `npm run local -- --dir ./my-queue`. The schema is applied at startup. Stop with Ctrl+C.
+
+With the default example adapters, open a second terminal in the checkout and run
+
+```sh
+node dist/cli.js submit --adapter size --payload '{"message":"hello"}' --idempotency-key size-1
+node dist/cli.js list
+```
+
+The `size` job counts bytes in one line of JSON. Use `node dist/cli.js status <job-id>` to see `{"bytes":20}`. To run your own jobs, set `BP_ADAPTERS_DIR` and any destination URLs before starting the worker. The API has no authentication. Only use it on a trusted machine.
+
+### Server PostgreSQL
+
+Use a development PostgreSQL 14+ database owned by your role. Replace the sample URL with your own. The full sandbox demo (`npm run demo`) also works without `DATABASE_URL`, using in-memory PGlite. The separate `bp api`, `bp worker` and `bp migrate` commands always require a PostgreSQL server.
 
 ### Linux sandbox
 
-Run as a regular user with bubblewrap, systemd user scopes and cgroup v2. The sandbox demo starts its own loopback receiver, runs the echo adapter and checks that two identical submissions produce one delivery. It creates and drops a random schema and a temporary work directory.
+Run as a regular user with bubblewrap, systemd user scopes and cgroup v2. The sandbox demo starts its own loopback receiver, runs the echo adapter and checks that two identical submissions produce one delivery. With a server it creates and drops a random schema. Both modes remove their temporary work directory.
 
 ```sh
 export DATABASE_URL='postgres://bp:bp@127.0.0.1:5432/bp_dev'

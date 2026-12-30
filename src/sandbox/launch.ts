@@ -76,8 +76,9 @@ function checkInvocation(inv: AdapterInvocation): void {
 /** The bundled reference adapters import the built SDK from ../../dist/sdk. */
 function bundledCode(command: string[]): string[] {
   const pkg = resolve(fileURLToPath(import.meta.url), '../../..');
-  const adapters = join(pkg, 'adapters');
-  if (!command.some((a) => isAbsolute(a) && isWithin(resolve(a), adapters))) return [];
+  const adapters = [join(pkg, 'adapters'), join(pkg, 'examples', 'local')].find(dir =>
+    command.some(a => isAbsolute(a) && isWithin(resolve(a), dir)));
+  if (!adapters) return [];
   return [adapters, join(pkg, 'dist', 'sdk'), join(pkg, 'package.json')].filter((p) => existsSync(p));
 }
 

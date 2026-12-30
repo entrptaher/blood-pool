@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closePool, createPool, withTransaction } from './pool.js';
+import { closePool, createPool, withTransaction, type Pool } from './pool.js';
 
 function schemaPath(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +21,7 @@ function schemaPath(): string {
   return found;
 }
 
-export async function migrate(pool = createPool()): Promise<number> {
+export async function migrate(pool: Pool = createPool()): Promise<number> {
   const sql = readFileSync(schemaPath(), 'utf8');
   await withTransaction(pool, async (tx) => {
     await tx.query(sql);

@@ -1,6 +1,6 @@
 # <img src="assets/icon.svg" width="34" height="34" alt=""> Blood Pool
 
-**A PostgreSQL job queue for work you can’t afford to do twice.**
+**A background job queue for work you can’t afford to do twice.** Start with Node.js alone. Use PostgreSQL when you need workers on multiple machines.
 
 Your worker sends a webhook. The receiver accepts it, then the connection drops. Blood Pool checks for a receipt if the receiver supports lookup. If it can’t confirm delivery or safely retry, it pauses the job for review.
 
@@ -8,7 +8,7 @@ Your worker sends a webhook. The receiver accepts it, then the connection drops.
 
 ## Try it
 
-You need **Node.js 22.6+** and a running local **Docker** engine. The demo handles database setup.
+All you need is **Node.js 22.6+**. The demo runs with PGlite in memory, without Docker or a database server.
 
 ```sh
 git clone https://github.com/entrptaher/blood-pool.git
@@ -17,13 +17,15 @@ npm ci
 npm run try
 ```
 
-The [demo](examples/try.mjs) starts a temporary PostgreSQL container, submits the same job twice and drops the webhook reply on purpose. It runs in one Node process and removes the container on exit.
+The [demo](examples/try.mjs) submits one job twice and deliberately drops the webhook reply.
 
 ```text
 Webhook received. Dropping the reply.
 Receipt found. Job completed without resending.
 2 submissions → 1 job → 1 delivery
 ```
+
+To keep jobs after you quit, [open a local directory](docs/operations.md#embedded-queue) from Node.js. For a sandboxed API and worker in one process, use [`npm run local`](docs/operations.md#local-worker). [Compare PGlite and PostgreSQL](bench/embedded/README.md).
 
 ## What you get
 

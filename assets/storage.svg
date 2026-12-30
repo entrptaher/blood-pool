@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="288" viewBox="0 0 760 288" role="img" aria-labelledby="title">
+<title id="title">Small jobs per second at concurrency eight. Median of three runs.</title>
+<rect x="0" y="0" width="760" height="288" rx="14" fill="#101923"/>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="24" y="36" fill="#edf4fa" font-size="21" font-weight="700" text-anchor="start">Small jobs per second</text>
+<rect x="445" y="21" width="18" height="16" rx="4" fill="#90a6be"/>
+<text x="471" y="35" fill="#edf4fa" font-size="16" font-weight="500" text-anchor="start">Individual</text>
+<rect x="580" y="21" width="18" height="16" rx="4" fill="#ff667e"/>
+<text x="606" y="35" fill="#edf4fa" font-size="16" font-weight="500" text-anchor="start">Batches of 8</text>
+<rect x="24" y="57" width="712" height="1" rx="4" fill="#344352"/>
+<text x="24" y="104" fill="#edf4fa" font-size="17" font-weight="600" text-anchor="start">PostgreSQL</text>
+<rect x="185" y="78" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="78" width="327" height="17" rx="4" fill="#90a6be"/>
+<text x="736" y="93" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">1,780</text>
+<rect x="185" y="102" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="102" width="322" height="17" rx="4" fill="#ff667e"/>
+<text x="736" y="117" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">1,754</text>
+<text x="24" y="176" fill="#edf4fa" font-size="17" font-weight="600" text-anchor="start">PGlite memory</text>
+<rect x="185" y="150" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="150" width="91" height="17" rx="4" fill="#90a6be"/>
+<text x="736" y="165" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">493</text>
+<rect x="185" y="174" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="174" width="462" height="17" rx="4" fill="#ff667e"/>
+<text x="736" y="189" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">2,515</text>
+<text x="24" y="248" fill="#edf4fa" font-size="17" font-weight="600" text-anchor="start">PGlite disk</text>
+<rect x="185" y="222" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="222" width="84" height="17" rx="4" fill="#90a6be"/>
+<text x="736" y="237" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">460</text>
+<rect x="185" y="246" width="462" height="17" rx="4" fill="#233241"/>
+<rect x="185" y="246" width="361" height="17" rx="4" fill="#ff667e"/>
+<text x="736" y="261" fill="#edf4fa" font-size="18" font-weight="600" text-anchor="end">1,967</text>
+</g>
+</svg>

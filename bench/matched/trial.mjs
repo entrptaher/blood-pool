@@ -8,7 +8,7 @@ import { json } from 'node:stream/consumers';
 import { createQueue } from './queues.mjs';
 import { startMeter } from './meter.mjs';
 
-const [kind, task, n, size, round] = process.argv.slice(2);
+const [kind, task, n, size, round, backend] = process.argv.slice(2);
 const concurrency = Number(n), jobs = Number(size);
 assert(['queue', 'http', 'archive'].includes(task));
 assert(Number.isSafeInteger(jobs) && jobs > 0);
@@ -54,6 +54,7 @@ function transform(job) {
   return digest;
 }
 let active = 0, maxActive = 0;
+const setupStart = performance.now();
 const queue = await createQueue(kind, concurrency, async job => {
   maxActive = Math.max(maxActive, ++active);
   assert(active <= concurrency);
@@ -67,9 +68,12 @@ const queue = await createQueue(kind, concurrency, async job => {
   }
   active--;
   return result;
-});
+}, backend);
+const setupMs = performance.now() - setupStart;
 try {
+  const preloadStart = performance.now();
   await queue.load(records);
+  const preloadMs = performance.now() - preloadStart;
   const started = new Date().toISOString();
   const stop = startMeter();
   await queue.run();
@@ -78,9 +82,11 @@ try {
   assert.equal(active, 0);
   await queue.verify();
   const service = kind === 'bullmq' ? stats.redis : stats.postgres;
-  assert(stats.app && service, 'dedicated app and datastore cgroups required');
-  const cpuMsPerJob = (stats.app.cpuMs + service.cpuMs) / jobs;
+  const embedded = backend === 'disk' || backend === 'memory';
+  assert(stats.app && (embedded ? !service : service), 'unexpected app or datastore cgroup');
+  const cpuMsPerJob = (stats.app.cpuMs + (service?.cpuMs ?? 0)) / jobs;
   console.log(JSON.stringify({ started, node: process.version, manifest: sha(manifest),
+    ...(backend && { backend, setupMs, preloadMs, verified: jobs, reopened: backend === 'disk' }),
     kind, task, concurrency, jobs, round: Number(round), maxActive, receipts: accepted.size,
     jobsPerSecond: jobs * 1000 / stats.elapsedMs, cpuMsPerJob, ...stats }));
 } finally {

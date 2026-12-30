@@ -1,0 +1,10 @@
+{
+  "name": "size",
+  "version": "1",
+  "command": ["node", "examples/local/size/adapter.mjs"],
+  "trust": "untrusted",
+  "resources": { "timeout_ms": 10000, "memory_bytes": 134217728, "pids": 32 },
+  "egress": [],
+  "destinations": {},
+  "stop": { "signal": "SIGTERM", "grace_ms": 500 }
+}

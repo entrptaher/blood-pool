@@ -7,9 +7,13 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export async function createQueue(kind, concurrency, processJob) {
+export async function createQueue(kind, concurrency, processJob, backendType) {
   assert(['bullmq', 'pgboss', 'bp', 'bp-stock', 'bp-batch'].includes(kind), 'unsupported queue');
   assert(Number.isSafeInteger(concurrency) && concurrency > 0);
+  if (backendType !== undefined) {
+    assert(['postgres', 'disk', 'memory'].includes(backendType));
+    assert(kind === 'bp-stock' || kind === 'bp-batch');
+  }
   const require = createRequire(process.env.MATCHED_DEPS_DIR
     ? resolve(process.env.MATCHED_DEPS_DIR, 'package.json')
     : new URL(`../adapters/${kind}/package.json`, import.meta.url));
@@ -28,7 +32,7 @@ export async function createQueue(kind, concurrency, processJob) {
   const backend = kind === 'bullmq'
     ? await bullmq(require, name, concurrency, processOne)
     : kind === 'pgboss' ? await pgboss(require, name, concurrency, processOne)
-    : await bloodPool(kind, name, concurrency, processOne);
+    : await bloodPool(kind, name, concurrency, processOne, backendType);
   let count = 0;
   return {
     async load(jobs) {
@@ -148,16 +152,27 @@ async function pgboss(require, name, concurrency, processOne) {
   };
 }
 
-async function bloodPool(kind, name, concurrency, processOne) {
-  process.env.BP_PREPARED = kind === 'bp-stock' ? '0' : '1';
+async function bloodPool(kind, name, concurrency, processOne, backendType) {
+  // The storage comparison uses the same SQL on all three engines. Preserve
+  // the original prepared-statement settings for matched queue comparisons.
+  process.env.BP_PREPARED = backendType || kind === 'bp-stock' ? '0' : '1';
   const { createJobStore } = await import('../../dist/core/store.js');
   const { createPool } = await import('../../dist/db/pool.js');
   const { migrate } = await import('../../dist/db/migrate.js');
-  const schema = 'm' + randomUUID().replaceAll('-', '');
-  const url = new URL(process.env.DATABASE_URL);
-  url.searchParams.set('options', '-c search_path=' + schema);
-  const pool = createPool(url.href);
-  await pool.query('create schema ' + schema);
+  let pool, reopen;
+  if (backendType === 'disk' || backendType === 'memory') {
+    const { createEmbeddedPool } = await import('../../dist/db/embedded.js');
+    const path = backendType === 'disk' ? process.env.BP_BENCH_DISK : undefined;
+    if (backendType === 'disk') assert(path, 'expected a disposable disk directory');
+    pool = await createEmbeddedPool(path);
+    if (path) reopen = () => createEmbeddedPool(path);
+  } else {
+    const schema = 'm' + randomUUID().replaceAll('-', '');
+    const url = new URL(process.env.DATABASE_URL);
+    url.searchParams.set('options', '-c search_path=' + schema);
+    pool = createPool(url.href);
+    await pool.query('create schema ' + schema);
+  }
   await migrate(pool);
   const store = createJobStore(pool);
   async function lane(worker) {
@@ -195,6 +210,12 @@ async function bloodPool(kind, name, concurrency, processOne) {
       }));
     },
     async read() {
+      // Verify every disk output after a clean close and reopen. The timer
+      // has already stopped. Other backends use the existing live connection.
+      if (reopen) {
+        await pool.end();
+        pool = await reopen();
+      }
       const { rows } = await pool.query(
         "SELECT payload->>'id' AS id, result AS output FROM bp_jobs WHERE adapter = $1 AND state = 'completed'",
         [name],
