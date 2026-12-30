@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { connect, createServer, type Socket } from 'node:net';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { BrowserServer, BrowserType } from 'playwright-core';
 
 export type PlaywrightEngine = 'chromium' | 'firefox' | 'webkit';
@@ -15,6 +15,8 @@ export interface PlaywrightOptions {
   executablePath?: string;
   /** Only for jobs where repeating all unfinished actions is acceptable. */
   allowReplay?: boolean;
+  /** Reattach to the original Chromium process via the browser host's private Unix socket. */
+  sessionSocket?: string;
   launchOptions?: Omit<ServerOptions, 'host' | 'port' | 'wsPath' | 'allowedHosts' | 'env' |
     'executablePath' | 'chromiumSandbox' | 'handleSIGINT' | 'handleSIGTERM' | 'handleSIGHUP'>;
 }
@@ -22,6 +24,12 @@ export interface PlaywrightOptions {
 export function validatePlaywright(options: PlaywrightOptions) {
   if (options.trusted !== true) throw new Error('Playwright requires explicit trusted: true');
   if (!['chromium', 'firefox', 'webkit'].includes(options.engine ?? 'chromium')) throw new Error('Invalid Playwright engine');
+  if (options.sessionSocket !== undefined) {
+    if (!isAbsolute(options.sessionSocket) || (options.engine && options.engine !== 'chromium') ||
+        options.executablePath || options.launchOptions || options.allowReplay !== true) {
+      throw new Error('Live sessions require an absolute sessionSocket, Chromium, allowReplay: true and host-owned launch settings');
+    }
+  }
   if ('allowHosts' in options || 'maxPages' in options || 'timeoutMs' in options) {
     throw new Error('Restricted browser settings cannot be enforced in Playwright mode');
   }

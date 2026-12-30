@@ -10,3 +10,4 @@ export { createPool, type Pool } from '../db/pool.js';
 export { migrate } from '../db/migrate.js';
 export { createEmbeddedPool } from '../db/embedded.js';
 export type { PlaywrightOptions, PlaywrightEngine } from './playwright.js';
+export { startBrowserHost, type BrowserHostOptions } from './sessions.js';

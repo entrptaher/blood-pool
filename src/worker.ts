@@ -302,7 +302,7 @@ async function runAttempt(
         // Do not record page content, URLs or arguments in the event log.
         await event('browser_request', {});
         if (!owned || browserClosed || signal.aborted) fenced();
-        browser ??= opts.browserFactory(workDir);
+        browser ??= opts.browserFactory(workDir, claim);
         const result = await browser.request(req);
         if (opts.preventBrowserReplay) {
           // Persist before returning a connection to the processor. A takeover
@@ -363,10 +363,11 @@ async function runAttempt(
         if (opts.requireFinalStep && steps.at(-1)?.name === '$result') {
           return (await store.complete(claim, steps.at(-1)!.output)).ok;
         }
-        const prior = await opts.pool.query(
-          "select 1 from bp_events where job_id = $1 and kind = 'playwright_no_replay' limit 1", [job_id]);
-        if (prior.rows.length) {
-          await store.fail(claim, replayWarning, { retry: false });
+        const prior = await opts.pool.query<{kind: string}>(
+          "select kind from bp_events where job_id = $1 and kind in ('playwright_no_replay','live_browser')", [job_id]);
+        const blocked = prior.rows.some(r => r.kind === 'playwright_no_replay');
+        if (blocked || (!opts.liveSession && prior.rows.length)) {
+          await store.fail(claim, blocked ? replayWarning : 'This job requires its original live browser host', { retry: false });
           return false;
         }
       }

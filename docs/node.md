@@ -127,11 +127,74 @@ await worker.ready();
 Replace the example URL and selectors with your application. For a working self-contained example, use `npm run demo:playwright`. The [demo](../examples/node/playwright.mjs) runs offline with PGlite. For handler modules, import the `PlaywrightProcessor<Data, Result>` type from `blood-pool`. Use `PlaywrightWorkerOptions` for separately typed options.
 
 - **Engines.** The default is Chromium at `/usr/bin/chromium`. Set `browser.executablePath` or use `engine: 'firefox'` or `'webkit'` with the corresponding Playwright binaries and OS dependencies installed. The demo reads `BROWSER_ENGINE` and `BROWSER_PATH`. Use matching [Playwright browser versions](https://playwright.dev/docs/browsers).
-- **Lifecycle.** Each attempt gets a fresh [browser server](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server). The worker owns launch and teardown. Pass supported server options through `browser.launchOptions`. Blood Pool controls the endpoint and process environment and enables Chromium's native sandbox. A connected browser follows Playwright's remote API semantics. Persistent-profile launch and the Playwright Test runner are separate workflows.
+- **Lifecycle.** By default each attempt gets a fresh [browser server](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server). The worker owns launch and teardown. Pass supported server options through `browser.launchOptions`. Blood Pool controls the endpoint and process environment and enables Chromium's native sandbox. A connected browser follows Playwright's remote API semantics. Persistent-profile launch and the Playwright Test runner are separate workflows.
 - **Files.** Use paths under `/work` for client output. Use `download.saveAs()` for remote downloads. Workspaces are temporary unless the worker has a retained `workRoot`. Store large artifacts outside job results. Avoid committing cookies, traces or credentials to logs or job history.
 - **Network.** Native Playwright can reach the browser host's network. The restricted browser's `allowHosts`, `maxPages` and `timeoutMs` options are rejected. Use Playwright context timeouts and separate host-level controls. Never pass untrusted URLs or arbitrary scripts into this worker.
 - **Replay.** By default the worker writes a durable marker before handing over the Playwright connection. If the attempt then fails, or another worker takes over without a final result, Blood Pool fails the job without running the handler again. This is conservative even when no click occurred. Check the destination before submitting a new request. A saved final result can still complete on takeover. Keep the event history until the job is terminal.
 - **Safe retries.** For repeatable work set `browser.allowReplay: true` on every worker for that queue. Completed checkpoints can be reused and unfinished steps can run again in a fresh browser. Neither a live tab nor a website's transaction is checkpointed. An idempotency key on the queue deduplicates submissions only. For irreversible effects, prefer the receipt protocol or enforce idempotency at the destination.
+
+## Live Chromium handoff
+
+If a worker dies after filling a form, its replacement can resume on the **same tab**. Keep Chromium on an independent host. Workers connect through a private Unix socket and PostgreSQL determines which worker may control the job. A trusted browser host owns one Chromium process per active job. Place it in a separate failure domain from the workers.
+
+```sh
+npm run demo:handoff
+```
+
+This [local demo](../examples/node/live.mjs) uses PGlite and deliberately fails the first attempt after a checkpoint. The second attempt reads the unsaved input and JavaScript value without navigating again. The expected result includes `samePage: true`. The [two-server test](../bench/handoff/README.md) also killed a worker process.
+
+### Separate servers
+
+Use the same migrated PostgreSQL database on the browser host and worker machines. Use the same dedicated queue name and browser policy everywhere. The commands below run from a built checkout.
+
+1. On the browser host, start one long-running process as a regular user with Chromium installed.
+
+```sh
+install -d -m 700 "$HOME/.bp-live"
+export BP_SESSION_SOCKET="$HOME/.bp-live/host.sock"
+node examples/node/live.mjs host
+```
+
+2. On each Linux worker, forward the private socket to that same host through authenticated SSH or an equivalent private transport. Replace the remote login and path. Keep the tunnel running.
+
+```sh
+install -d -m 700 "$HOME/.bp-live"
+export BP_SESSION_SOCKET="$HOME/.bp-live/worker.sock"
+ssh -N -o ExitOnForwardFailure=yes -L "$BP_SESSION_SOCKET:/home/browser/.bp-live/host.sock" browser@browser-host
+```
+
+3. In another shell with the same `BP_SESSION_SOCKET` and `DATABASE_URL`, run `node examples/node/live.mjs worker`. On the application server run `node examples/node/live.mjs submit`. This demo submits through the database directly. A normal HTTP producer can still use `Queue.add()`.
+
+### Use in your app
+
+On the browser host, call `await startBrowserHost({ pool, queue, socketPath })` from `blood-pool`. The caller owns the migrated pool. On shutdown, call `await host.close()` before `await pool.end()`. A worker needs the forwarded socket and no local Chromium installation.
+
+```js
+import { Worker } from 'blood-pool';
+
+if (!process.env.BP_SESSION_SOCKET) throw new Error('Set BP_SESSION_SOCKET');
+const worker = new Worker('drafts', async (job, ctx) => {
+  const page = ctx.browser.contexts()[0].pages()[0];
+  await ctx.step('prepare', async () => {
+    await page.setContent('<input id="draft">');
+    await page.fill('#draft', job.data.text);
+    return true;
+  });
+  return ctx.step('read', () => page.inputValue('#draft'));
+}, {
+  browser: {
+    mode: 'playwright', trusted: true, allowReplay: true,
+    sessionSocket: process.env.BP_SESSION_SOCKET,
+  },
+});
+await worker.ready();
+```
+
+- **Use the existing tab.** `newPage()` opens a different tab. The default Chromium context remains on the host. Reacquire page and locator objects after takeover. Private contexts, client event listeners and job process memory are outside this guarantee.
+- **Trust and access.** The socket grants privileged browser control. Use a private directory owned by the service account, protect both ends of the tunnel, and never publish the debugging port. Dedicate the browser host to trusted workloads. Chromium has that host's network access. Browser memory and CPU are outside worker limits.
+- **Recovery.** The host checks queue, owner, generation and remaining database lease before attachment. A newer generation disconnects the old controller. A watchdog rechecks ownership and expires the connection if renewal stops. A page may still run scripts while detached. Already issued requests may complete. Replay is explicit because an unfinished action can repeat. Use only repeatable work or destination-level idempotency.
+- **Lifetime.** `maxSessions` defaults to 4 and `idleTimeoutMs` to 120000. Set the latter above your lease and expected reconnect delay. Size the host for all attached and idle sessions. Terminal jobs and expired idle sessions are cleaned up. Preserve `bp_events` while jobs are live. If the host dies or the session expires, a worker cannot recreate the original page and the job can exhaust its attempts. No automatic fallback to a new tab.
+- **Scope.** This mode uses [Playwright's Chromium CDP connection](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp), which has lower fidelity than its native protocol. Firefox and WebKit still use fresh per-attempt browsers. Moving the running browser host itself requires infrastructure support such as [VM live migration](../bench/handoff/README.md).
 
 ## Browser boundaries
 

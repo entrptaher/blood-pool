@@ -13,6 +13,8 @@ adapter author's side.
 
 **Native Playwright.** Only enable `mode: 'playwright', trusted: true` on a dedicated queue for trusted job authors and controlled inputs. The Node handler stays inside bubblewrap. The browser runs outside it with the network and filesystem capabilities of the worker host. Treat its automation channel as privileged. The worker starts a loopback Playwright server and relays the connection over an attempt-specific Unix socket. Direct browser actions do not pass through the SDK egress proxy, effect engine or per-command lease checks. The worker closes the browser on detected lease loss and cleanup. Already issued actions can still finish. Apply independent firewall, credential and resource boundaries. The adapter cgroup does not limit the browser. See [native Playwright](node.md#native-playwright).
 
+**Live Chromium sessions.** The optional [browser host](node.md#live-chromium-handoff) owns the browser beyond an attempt. The private socket and the host's loopback debugging endpoint are privileged. Use a dedicated trusted service account and a secure private tunnel. The database authorizes controller leases, not individual browser actions. Closing a connection cannot undo an already issued action or stop page timers. Isolate browser hosts from sensitive infrastructure and protect temporary browser profiles.
+
 ## Who is trusted with what
 
 | Party | Trusted to |

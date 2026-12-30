@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import type { AdapterInvocation, DestinationDriver } from './contract.js';
+import type { AdapterInvocation, Claim, DestinationDriver } from './contract.js';
 import { startControlServer } from './control/server.js';
 import { createAdmission } from './core/admission.js';
 import { createEffectStore, createJobStore } from './core/store.js';
@@ -17,7 +17,8 @@ export interface RuntimeOptions {
   requireFinalStep?: boolean;
   /** Host capability, never taken from a job payload. One broker per attempt. */
   preventBrowserReplay?: boolean;
-  browserFactory?: (workDir: string) => {request(value: unknown): Promise<unknown>; close(): Promise<void>};
+  liveSession?: boolean;
+  browserFactory?: (workDir: string, claim: Claim) => {request(value: unknown): Promise<unknown>; close(): Promise<void>};
   adaptersDir: string;
   olostepBinary?: string;
   workRoot: string;

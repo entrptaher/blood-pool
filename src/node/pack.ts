@@ -12,7 +12,7 @@ import type { Processor } from './handler.js';
  * closure state, environment variables and host globals are never copied.
  */
 export async function pack(
-  queue: string, handler: URL | string | Processor<any, unknown, any>, outDir: string, engine?: PlaywrightEngine,
+  queue: string, handler: URL | string | Processor<any, unknown, any>, outDir: string, engine?: PlaywrightEngine, live = false,
 ): Promise<string> {
   const inline = typeof handler === 'function';
   const entry = inline ? 'bp:inline' : handler instanceof URL ? fileURLToPath(handler) : resolve(handler);
@@ -25,7 +25,7 @@ export async function pack(
       contents: `
         import { runHandler } from ${JSON.stringify(runtime)};
         try {
-          await runHandler(${JSON.stringify(queue)}, async () => (await import(${JSON.stringify(entry)})).default, ${JSON.stringify(engine)});
+          await runHandler(${JSON.stringify(queue)}, async () => (await import(${JSON.stringify(entry)})).default, ${JSON.stringify(engine)}, ${live});
         } catch (error) {
           if (${inline} && error instanceof ReferenceError) {
             console.error('Inline processors cannot use captured variables. Pass a module URL for imports.');

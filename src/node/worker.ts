@@ -9,6 +9,7 @@ import { createBrowserBroker, type BrowserOptions } from './browser.js';
 import { createPlaywrightBroker, validatePlaywright, type PlaywrightOptions } from './playwright.js';
 import type { Processor, PlaywrightProcessor } from './handler.js';
 import { pack } from './pack.js';
+import { createSessionBroker } from './sessions.js';
 import { validateQueueName } from './queue.js';
 
 export interface WorkerOptions {
@@ -92,7 +93,8 @@ export class Worker<Data = any, Result = unknown> {
       const browser = options.browser;
       const native = browser?.mode === 'playwright' ? browser : undefined;
       const engine = native ? native.engine ?? 'chromium' : undefined;
-      const bundle = await pack(this.name, handler, dir, engine);
+      const sessionSocket = native?.sessionSocket;
+      const bundle = await pack(this.name, handler, dir, engine, !!sessionSocket);
       const manifest: AdapterManifest = {
         name: this.name, version: '1', trust: 'untrusted', command: ['node', bundle],
         resources: {
@@ -104,7 +106,7 @@ export class Worker<Data = any, Result = unknown> {
         stop: { signal: 'SIGTERM', grace_ms: 1500 },
       };
       await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest));
-      if (browser) {
+      if (browser && !sessionSocket) {
         const executable = browser.executablePath ?? (engine && engine !== 'chromium'
           ? (await import('playwright-core'))[engine].executablePath() : '/usr/bin/chromium');
         await access(executable, constants.X_OK);
@@ -117,9 +119,12 @@ export class Worker<Data = any, Result = unknown> {
           workRoot: options.workRoot ? resolve(options.workRoot) : join(root, 'work'),
           concurrency: options.concurrency ?? 1, leaseSeconds: options.leaseSeconds,
           preventBrowserReplay: native && !native.allowReplay,
-          browserFactory: browser?.mode === 'playwright'
-            ? dir => createPlaywrightBroker(browser, dir)
-            : browser ? () => createBrowserBroker(browser) : undefined,
+          liveSession: !!sessionSocket,
+          browserFactory: browser ? (dir, claim) => {
+            if (sessionSocket) return createSessionBroker(sessionSocket, dir, claim);
+            if (browser.mode === 'playwright') return createPlaywrightBroker(browser, dir);
+            return createBrowserBroker(browser);
+          } : undefined,
         });
       } catch (error) {
         if (!options.pool) await pool.end();

@@ -30,7 +30,7 @@ class Held extends Error {}
 
 /** Entry point called by pack() in the adapter process, never by the supervisor. */
 export async function runHandler(
-  queue: string, load: () => Promise<Processor<any, unknown, any>>, engine?: PlaywrightEngine,
+  queue: string, load: () => Promise<Processor<any, unknown, any>>, engine?: PlaywrightEngine, live = false,
 ): Promise<void> {
   const inv = await readInvocation();
   if (inv.adapter !== queue) throw new Error('Processor queue mismatch');
@@ -104,7 +104,9 @@ export async function runHandler(
       const pw = await import('playwright-core');
       const endpoint = await bp.browser({ op: 'connect' });
       if (typeof endpoint !== 'string') throw new Error('Missing Playwright socket');
-      browser = await pw[engine].connect(endpoint, { timeout: 15000 });
+      browser = live
+        ? await pw.chromium.connectOverCDP(endpoint, { timeout: 30000, noDefaults: true })
+        : await pw[engine].connect(endpoint, { timeout: 15000 });
       ctx.browser = browser;
     }
     const processJob = await load();
