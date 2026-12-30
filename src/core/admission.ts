@@ -16,6 +16,7 @@ export type CandidateResources = Partial<AdapterManifest['resources']>;
  * `AdmissionInput` is still accepted.
  */
 export interface CandidateInput extends AdmissionInput {
+  runtime?: AdapterManifest['runtime'];
   /** Resources the candidate would consume, compared with `max_cpu_ms` and `max_memory_bytes`. */
   resources?: CandidateResources;
   /** Explicit operator opt-in that waives the `pid` boundary, and only that one. */
@@ -78,7 +79,12 @@ interface Scoped {
  * that measured after claiming the candidate must subtract it first.
  */
 export function decide(input: CandidateInput): AdmissionDecision {
-  const missing = missingBoundaries(input.trust, input.capabilities, input.allowDegradedIsolation === true);
+  const offline = input.runtime === 'olostep';
+  if (offline && (input.capabilities.detail.backend !== 'olostep' || input.trust !== 'trusted' ||
+      input.destinations.length || !input.capabilities.filesystem || !input.capabilities.pid || !input.capabilities.network)) {
+    return decline('isolation_unavailable', 'requires a verified offline guest and a trusted job');
+  }
+  const missing = offline ? [] : missingBoundaries(input.trust, input.capabilities, input.allowDegradedIsolation === true);
   if (missing.length > 0) {
     return decline('isolation_unavailable', `${input.trust} placement needs ${missing.join(', ')}`);
   }

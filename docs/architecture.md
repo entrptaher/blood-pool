@@ -5,7 +5,7 @@ worker that holds a *leased claim*; the work itself runs in an adapter process i
 every external side effect is performed by the runtime, not by the adapter, under an identity that
 survives a crash.
 
-This document is the integration contract. Every package is built against it, and no package may
+The Linux SDK path is described below. The optional [Olostep command path](adapters.md#offline-vm-commands) uses the same queue and a host-managed checkpoint. This document is the integration contract. Every package is built against it, and no package may
 redefine the types in `src/contract.ts` or `src/ports.ts`.
 
 ## 1. What the runtime guarantees
@@ -26,10 +26,9 @@ The benchmark in `docs/research/32-correctness-benchmark-results.md` measured th
 these properties. Two results shape the design:
 
 * Every incumbent we measured duplicates an external effect when the process dies between the effect
-  and its acknowledgement. Only an intent record written *before* dispatch plus a query before any
-  resend closes the window.
+  and its acknowledgement. Record intent before dispatch. A lookup can confirm success, but a miss alone does not rule out a request in flight.
 * An in-flight request cannot be un-sent. When a worker is frozen *before* the destination receives
-  the request and a second worker takes over, every adapter in the benchmark produced a duplicate.
+  the request and a second worker takes over, the original comparison exposed duplicate delivery in multiple adapters.
   The conclusion is a product requirement: a destination that does not deduplicate on the effect key
   cannot be made exactly-once, and Blood Pool must hold rather than resend in that case.
 
@@ -78,11 +77,7 @@ stops and reports it as a blocker instead of editing them.
 6. **Submission is idempotent per caller intent.** `(tenant, submission_key)` is unique. Reusing a
    key with the same payload digest returns the existing job; reusing it with a different digest is
    a conflict.
-7. **A retry is a second effect.** No driver, adapter or engine path may resend an effect whose
-   outcome is unknown unless the destination has been asked first and answered "not applied". That
-   answer is evidence of absence only when the destination deduplicates on the effect key or the key
-   already has a recorded outcome: a lookup that reports applied effects cannot exclude a request
-   still in flight, so an unrecorded key against a non-deduplicating destination is held, never sent.
+7. **Resends require evidence.** After a lookup miss the engine needs either destination deduplication or an explicit single-use grant. A past attempt count cannot establish that a previous request has finished.
 8. **Effect keys are derived from stable inputs.** `effect_key` is a function of the job id, the step
    and the logical name of the effect — never of the attempt, the generation, the worker or the
    clock. The conformance suite fails an adapter that produces a different key on replay.
@@ -103,10 +98,9 @@ running -> pending                 (attempt released: crash, timeout, fenced out
 `lease_until < now()`, ordered by `priority desc, run_after, created_at`. The reference statement is
 at the bottom of `src/db/schema.sql`.
 
-The worker renews the lease while the adapter runs. On adapter exit the worker calls exactly one of
-`complete`, `fail`, `hold` or `release`. A sweeper releases expired leases that no worker has
-picked up, increments nothing (the claim already counted the attempt) and fails the job when
-`attempts >= max_attempts`.
+The worker renews the lease while an adapter runs. The effect engine can park a job before the adapter exits. Expired claims can be reassigned within budget. On exhaustion, a pending intent or unknown outcome goes to operator review. Other expired jobs fail.
+
+The following protocol applies to SDK adapters. [Offline commands](adapters.md#offline-vm-commands) use a host-side step instead of the control socket.
 
 ## 5. Control API: adapter to runtime
 
@@ -137,15 +131,12 @@ code change replays the steps it invalidates instead of trusting stale output.
 itself.
 
 1. `beginEffect(claim, {effect_key, destination, request, step_ordinal})` — fenced insert. Returns
-   `{ effect, created }`.
+   `{ effect, created, resendAuthorized? }`. A matching resend grant is consumed atomically before lookup.
 2. `effect.state === 'confirmed'` → return `{ status: 'confirmed', receipt }`. **No send.**
 3. `effect.state === 'abandoned'` → return `{ status: 'failed', reason: 'abandoned by operator' }`.
 4. `effect.state === 'failed'` → return `{ status: 'failed', reason: last_error }`.
 5. `created === false` and the driver can query → `driver.query(effect_key, request)`. Found →
-   `recordAttempt(accepted, receipt)` → confirmed. Not found → continue to 6, unless the destination
-   does not deduplicate and the key has no recorded outcome (`attempts = 0`) or its last outcome is
-   `unknown`: such a lookup reports only applied effects and cannot exclude a request still in
-   flight, so the engine records `unknown` and holds the job instead of sending (§1, invariant 7).
+   `recordAttempt(accepted, receipt)` → confirmed. A miss permits a send only if the destination deduplicates or this caller consumed the grant. A missing or failed lookup holds the job.
 6. `driver.send(effect_key, request, ctx)`. Classify:
    * `accepted` → `recordAttempt(accepted)` → `{ status: 'confirmed', receipt }`
    * `refused` → `recordAttempt(refused)` → `{ status: 'failed', reason }` (job is not held)
@@ -215,10 +206,7 @@ Measured facts on the reference host (`instabox-dev-2`, kernel 6.x, systemd 257,
 * cgroup v2 limits apply through `systemd-run --user --scope` with no privileges:
   `MemoryMax`, `MemorySwapMax`, `CPUQuota` (`cpu.max` observed as `25000 100000` for 25%) and
   `TasksMax` (fork fails at the limit).
-* **A fresh procfs cannot be mounted** (`bwrap --proc /proc` and `unshare --mount-proc` both fail
-  with `EPERM`), so `--ro-bind /proc /proc` is the only option and the adapter can enumerate host
-  processes. Reading another process's `environ` is denied, and signals to host pids do not resolve
-  inside the pid namespace, but process *visibility* is not isolated.
+* A fresh procfs mount returned `EPERM`. The runtime instead verified a private PID namespace and an empty read-only `/proc`. This mode hides host processes but cannot run programs that require procfs.
 
 `Sandbox.probe()` reports each boundary separately and `launch` refuses to start an adapter whose
 manifest requires a boundary the host cannot provide — it never silently downgrades. `untrusted`
@@ -315,7 +303,7 @@ here that contradicts a package's own code is a bug in this section, not in the 
 | `validateManifest` / `manifestProblems` | `validateManifest` throws `ManifestError` carrying every problem; `manifestProblems` returns them |
 | `resolveCommand(manifest, baseDir)` | opt-in bridge: resolves a bare program name on the sandbox PATH and makes relative arguments that exist under `baseDir` absolute |
 | `requiredBoundaries` / `assertIsolation` | `trusted` needs `filesystem` + `cgroup_memory`; `untrusted` adds `network`, `egress_allowlist`, `cgroup_pids` and — unless `allowDegradedIsolation` — `pid`. `assertIsolation` throws `IsolationUnavailableError` |
-| `probeSandbox()` | `{ capabilities, pidNamespace, freshProc }`; `capabilities.pid` is true only with a fresh procfs |
+| `probeSandbox()` | `{ capabilities, pidNamespace, freshProc }`; `capabilities.pid` requires process isolation with either private or empty procfs |
 | `startEgressProxy`, `EGRESS_DEFAULTS`, `SANDBOX_WORK_DIR` (`/work`), `SANDBOX_EGRESS_SOCKET` (`/run/bp/egress.sock`), `BOUNDARIES` | the egress proxy and the sandbox constants |
 
 ### effects (`src/effects`)
@@ -355,12 +343,7 @@ returning `Bp` (`ControlApi` plus `fetch`, `fenced`, `close`), `effectKey(jobId,
    from `manifest.egress` and mounts it at `/run/bp/egress.sock`; `onEgressRequest` is the hook for
    recording egress events. Passing an `egressSocket` is only for a proxy the runtime deliberately
    shares.
-4. **Degraded isolation is an explicit operator decision.** On the reference host the probe reports
-   `filesystem`, `network`, `egress_allowlist`, `cgroup_cpu`, `cgroup_memory`, `cgroup_pids` true and
-   `pid` false — a fresh procfs cannot be mounted (`bwrap: Can't mount proc on /proc: Operation not
-   permitted`), although `pidNamespace` is true and host `/proc` is bound read-only. Every
-   `untrusted` adapter is therefore refused there unless the runtime is created with
-   `allowDegradedIsolation: true`, and a runtime that uses the opt-in must record it as an event.
+4. **Degraded isolation** is opt-in. The strict reference run passed without the override. If an operator waives missing PID isolation for an untrusted adapter, the worker emits a `degraded_isolation` event.
 5. **Reference adapter exit codes** are `0` success, `1` failure, `2` effect outcome unknown (the
    engine has already moved the job to `held`, so the worker must not fail it), `9` fenced out (stop
    and report nothing).

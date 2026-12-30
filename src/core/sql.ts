@@ -76,5 +76,5 @@ export function safeInteger(value: string): number {
  * still unknown, so such a job is parked for an operator instead (invariant 5).
  */
 export const STATE_WITHOUT_RETRY = `case when exists (
-    select 1 from bp_effects e where e.job_id = j.job_id and e.state = 'unknown'
+    select 1 from bp_effects e where e.job_id = j.job_id and e.state in ('unknown', 'intent')
   ) then 'held' else 'failed' end`;

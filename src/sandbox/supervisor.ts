@@ -13,11 +13,19 @@ import { CGROUP_ROOT } from './cgroup.js';
 export const SUPERVISOR_SCRIPT = `
 IFS= read -r line < /proc/self/cgroup
 cg="${CGROUP_ROOT}\${line#0::}"
+proxy=$1
+shift
+cleanup_proxy() {
+  if [ -n "$proxy" ]; then
+    rm -f -- "$proxy/egress.sock"
+    rmdir -- "$proxy" 2>/dev/null || :
+  fi
+}
 echo "ready $$" >&3
-IFS= read -r go <&4 || exit 125
+IFS= read -r go <&4 || { cleanup_proxy; exit 125; }
 [ "$go" = go ] || exit 125
 exec 6<&0
-( while IFS= read -r _; do :; done <&4; echo 1 > "$cg/cgroup.kill" ) </dev/null >/dev/null 2>&1 3>&- 5>&- 6<&- &
+( while IFS= read -r _; do :; done <&4; cleanup_proxy; echo 1 > "$cg/cgroup.kill" ) </dev/null >/dev/null 2>&1 3>&- 5>&- 6<&- &
 wd=$!
 "$@" <&6 3>&- 4>&- 6<&- &
 child=$!

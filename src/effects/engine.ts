@@ -13,6 +13,7 @@ async function dispatch(
   driver: DestinationDriver,
   effect: EffectRecord,
   created: boolean,
+  resendAuthorized: boolean,
   ctx: DestinationContext,
 ): Promise<SendResult> {
   const { effect_key, request } = effect;
@@ -30,7 +31,7 @@ async function dispatch(
       // applied, so a miss cannot exclude a request that is still in flight. A key with no recorded
       // outcome, or one whose last outcome is unknown, is therefore never sent again automatically:
       // only an operator decision, which records an outcome, authorises another send.
-      if (!driver.capabilities.dedupe && (effect.attempts === 0 || effect.state === 'unknown')) {
+      if (!driver.capabilities.dedupe && !resendAuthorized) {
         return {
           outcome: 'unknown',
           reason: 'a previous dispatch of this effect may still be in flight and the destination does not deduplicate',
@@ -74,7 +75,7 @@ export function createEffectEngine({
 
       const driver = registry.get(effect.destination);
       if (!driver) throw new Error(`unconfigured destination: ${effect.destination}`);
-      const result = await dispatch(driver, effect, created, {
+      const result = await dispatch(driver, effect, created, start.value.resendAuthorized === true, {
         job_id: claim.job.job_id, attempt: claim.attempt, timeout_ms, signal,
       });
       const attempt = result.outcome === 'accepted'

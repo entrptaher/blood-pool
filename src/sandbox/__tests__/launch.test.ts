@@ -200,15 +200,24 @@ test('the sandbox dies with its launcher', async (t) => {
   if (!(await requireHost(t, []))) return;
   const { capabilities } = await hostReport();
   const base = await makePlan(t, manifest({ command: ['/bin/sleep', '60'] }));
-  const plan = { ...base, egressSocket: base.controlSocket };
+  const plan = base;
   const index = new URL('../index.js', import.meta.url).href;
   const launcher = spawn(process.execPath, ['--input-type=module', '-e', `
     const { createSandbox } = await import(${JSON.stringify(index)});
     const h = await createSandbox({ capabilities: ${JSON.stringify(capabilities)}, allowDegradedIsolation: true }).launch(${JSON.stringify(plan)});
-    console.log(h.cgroupPath);`], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const fs = await import('node:fs');
+    const sockets = fs.readFileSync('/proc/net/unix', 'utf8').split(String.fromCharCode(10));
+    const ids = new Set(fs.readdirSync('/proc/self/fd').map(fd => {
+      try { return fs.readlinkSync('/proc/self/fd/' + fd); } catch { return ''; }
+    }));
+    const proxy = sockets.map(line => line.trim().split(/ +/)).find(fields =>
+      fields[7]?.startsWith('/tmp/bp-egress-') && ids.has('socket:['+fields[6]+']'))?.[7];
+    console.log(JSON.stringify([h.cgroupPath, proxy]));`], { stdio: ['ignore', 'pipe', 'inherit'] });
   const cg = await new Promise<string>((r) => launcher.stdout.once('data', (d) => r(String(d).trim())));
-  assert.ok(existsSync(cg));
+  const [scope, proxy] = JSON.parse(cg);
+  assert.ok(existsSync(scope) && proxy && existsSync(proxy));
   launcher.kill('SIGKILL');
-  for (let i = 0; i < 50 && existsSync(cg); i++) await sleep(100);
-  assert.ok(!existsSync(cg), 'scope removed after launcher death');
+  for (let i = 0; i < 50 && existsSync(scope); i++) await sleep(100);
+  assert.ok(!existsSync(scope), 'scope removed after launcher death');
+  assert.ok(!existsSync(proxy), 'egress socket removed after launcher death');
 });

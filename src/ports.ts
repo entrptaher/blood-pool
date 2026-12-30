@@ -132,10 +132,10 @@ export interface BeginEffectRequest {
 export interface EffectStore {
   /**
    * Insert the intent row, fenced on the claim. When the key already exists the existing row is
-   * returned with `created: false` and nothing is modified — this is what makes a replayed step
-   * safe.
+   * returned with `created: false`. One caller can atomically consume a matching operator
+   * resend permission before dispatch. Never infer permission from the attempt count.
    */
-  beginEffect(claim: Claim, req: BeginEffectRequest): Promise<FencedResult<{ effect: EffectRecord; created: boolean }>>;
+  beginEffect(claim: Claim, req: BeginEffectRequest): Promise<FencedResult<{ effect: EffectRecord; created: boolean; resendAuthorized?: true }>>;
 
   /** Record the outcome of one dispatch attempt. `attempts` increments on every call. */
   recordAttempt(
@@ -228,6 +228,8 @@ export interface SandboxPlan {
 }
 
 export interface SandboxExit {
+  /** Only an offline command can return a single value instead of using step RPC. */
+  output?: unknown;
   code: number | null;
   signal: string | null;
   timedOut: boolean;

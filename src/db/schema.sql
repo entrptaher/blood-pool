@@ -122,7 +122,11 @@ create table if not exists bp_limits (
   updated_at        timestamptz not null default now()
 );
 
-insert into bp_schema_version (version) values (1) on conflict do nothing;
+-- A historical attempt count cannot authorize a new dispatch. Upgrade conservatively:
+-- pending intents created by older operators require reconciliation on a lookup miss.
+alter table bp_effects add column if not exists resend_authorized boolean not null default false;
+
+insert into bp_schema_version (version) values (1), (2) on conflict do nothing;
 
 -- Reference claim statement. One statement, no lock held afterwards:
 --

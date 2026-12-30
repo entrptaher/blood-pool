@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Claim, EffectResolveRequest, EffectState } from '../../contract.js';
+import { createEffectEngine } from '../../effects/engine.js';
+import { Receiver } from '../../effects/__tests__/fakes.js';
+import { migrate } from '../../db/migrate.js';
 import { FENCED_OUT, testCore, value } from './helpers.js';
 
 const core = await testCore();
@@ -159,6 +162,8 @@ for (const { req, state, receipt } of decisions) {
 
     const next = await core.claim('w2');
     assert.equal(next.job.job_id, held.job.job_id);
+    const replays = await Promise.all([effects.beginEffect(next, mail), effects.beginEffect(next, mail)]);
+    assert.equal(replays.filter(r => value(r).resendAuthorized).length, req.decision === 'resend' ? 1 : 0);
     assert.deepEqual(value(await effects.beginEffect(next, mail)), { effect, created: false });
   });
 }
@@ -220,4 +225,57 @@ test('listHeldEffects returns unknown effects of held jobs, oldest first', async
   assert.deepEqual(held[0]!.effect, await effects.getEffect('b:unknown'));
   assert.deepEqual(held[0]!.job, await core.job(jobs[0]!));
   assert.equal((await effects.listHeldEffects(1)).length, 1);
+});
+
+for (const cause of ['expired', 'failed']) {
+  test(`final ${cause} attempt with a pending intent remains resolvable`, async () => {
+    const claim = await core.start({ max_attempts: 1 });
+    value(await effects.beginEffect(claim, mail));
+    if (cause === 'expired') {
+      await core.sql("update bp_jobs set lease_until = now() - interval '1 second'");
+      const { sweep } = await import('../sweeper.js');
+      assert.deepEqual(await sweep(core.pool), { scanned: 1, released: 0, failed: 0 });
+    } else {
+      value(await store.fail(claim, 'crashed'));
+    }
+    assert.equal((await core.job(claim.job.job_id)).state, 'held');
+    assert.equal((await effects.listHeldEffects(1))[0]?.effect.state, 'unknown');
+    await effects.resolveEffect(mail.effect_key, { ...operator, decision: 'confirm', receipt: 42 });
+    assert.equal(value(await store.complete(await core.claim(), 42)).state, 'completed');
+  });
+}
+
+test('Postgres takeover cannot reuse the previous worker’s in-flight resend grant', async () => {
+  const receiver = new Receiver();
+  receiver.id = 'mail';
+  const engine = createEffectEngine({ store: effects, jobStore: store, drivers: [receiver] });
+  await heldEffect();
+  await effects.resolveEffect(mail.effect_key, { ...operator, decision: 'resend' });
+  const gate = receiver.freezeNext();
+  const original = engine.perform(await core.claim('sending'), mail);
+  await gate.entered;
+  try {
+    await core.sql("update bp_jobs set lease_until=now() - interval '1 second'");
+    const replay = value(await engine.perform(await core.claim('replacement'), mail));
+    assert.equal(replay.status, 'unknown');
+    assert.equal((await effects.listHeldEffects(1)).length, 1);
+  } finally {
+    gate.release();
+  }
+  assert.deepEqual(await original, FENCED_OUT);
+  assert.equal(receiver.applied.length, 1);
+  assert.deepEqual(receiver.calls, ['query:2', 'send:2', 'query:3']);
+});
+
+test('migrating a legacy intent twice never invents permission to send', async () => {
+  await heldEffect();
+  await effects.resolveEffect(mail.effect_key, { ...operator, decision: 'resend' });
+  // Simulate the previous schema in this test file's private search_path.
+  await core.sql('alter table bp_effects drop column resend_authorized');
+  await core.sql('delete from bp_schema_version where version = 2');
+  assert.equal(await migrate(core.pool), 2);
+  assert.equal(await migrate(core.pool), 2);
+  const replay = value(await effects.beginEffect(await core.claim(), mail));
+  assert.equal(replay.effect.attempts, 1);
+  assert.equal(replay.resendAuthorized, undefined);
 });

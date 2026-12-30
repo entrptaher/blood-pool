@@ -2,13 +2,9 @@
 
 # Blood Pool
 
-A durable job execution runtime on Postgres. A job is submitted once and then executed by a worker
-that holds a *leased claim* on it. The work runs in an adapter process inside a sandbox, and every
-external side effect is performed by the runtime — not by the adapter — under an identity that
-survives a crash.
+Run a background job, save its progress in PostgreSQL and recover after a worker dies. Blood Pool runs SDK adapters inside Linux bubblewrap sandboxes. A separate worker mode runs reviewed, offline JSON commands in disposable Olostep Linux VMs on Apple Silicon.
 
-Version 0.1.0 (`package.json`). The deployment is one Postgres database, one or more worker
-processes and one HTTP API process.
+**Upgrading an existing deployment?** Stop the old workers, run `npm run migrate` for schema 2 and restart the API and workers together. Never mix old and new retry logic. See [recovery and upgrades](docs/operations.md#schema-migration).
 
 - [What it guarantees](#what-it-guarantees)
 - [Requirements](#requirements)
@@ -23,64 +19,68 @@ processes and one HTTP API process.
 
 | Guarantee | Mechanism | Where it is evidenced |
 | --- | --- | --- |
-| A job keeps being attempted until it reaches a terminal state or is parked for a decision | leased claim, database time authority (`lease_until < now()`), sweeper | `src/core/store.ts` (`claim`), `src/core/sweeper.ts`, [operations.md](docs/operations.md) |
-| A stale owner cannot corrupt a job | `lease_generation` plus a fenced predicate on every write; a rejected write is `fenced_out`, never a silent no-op | `src/core/store.ts` (`OWNED`), `src/worker.ts` (`lostClaim`) |
-| The same submission is not enqueued twice | unique `(tenant, submission_key)`, payload digest compared | `src/core/store.ts` (`submit`); `POST /v1/jobs` answers 201, 200 or 409 |
+| An expired attempt with budget left becomes eligible for takeover | leased claim, database time authority (`lease_until < now()`), sweeper | `src/core/store.ts` (`claim`), `src/core/sweeper.ts`, [operations.md](docs/operations.md) |
+| Stale attempts cannot commit job state | `lease_generation` plus a fenced predicate on every write; a rejected write is `fenced_out`, never a silent no-op | `src/core/store.ts` (`OWNED`), `src/worker.ts` (`lostClaim`) |
+| A submission key deduplicates work for one tenant | unique `(tenant, submission_key)`, payload digest compared | `src/core/store.ts` (`submit`); `POST /v1/jobs` answers 201, 200 or 409 |
 | An effect is recorded before it is dispatched | fenced insert of an `intent` row, committed before any bytes leave the process | `src/core/store.ts` (`beginEffect`), `src/effects/engine.ts` |
-| A confirmed effect is never sent again | the engine returns the stored receipt for state `confirmed` without dispatching | `src/effects/engine.ts` (`perform`) |
-| An outcome that cannot be classified is never resent | `unknown` effect state, job moved to `held`, only an operator decision moves it out | `src/effects/engine.ts` (`dispatch`), `src/core/store.ts` (`hold`, `resolveEffect`) |
-| A request a stalled worker left in flight never becomes a duplicate | query before any resend, and hold unless the destination deduplicates on the effect key or the key already has a recorded outcome | `src/effects/engine.ts` (`dispatch`), [adapters.md](docs/adapters.md#when-the-runtime-resends) |
-| An adapter cannot reach the network except through the runtime | private network namespace, SDK egress proxy with a manifest allowlist | [security.md](docs/security.md) |
-| An adapter cannot write the host filesystem | read-only root, private `/tmp`, one work directory per attempt | [security.md](docs/security.md) |
+| Confirmed effects replay from their saved receipt | the engine returns the stored receipt for state `confirmed` without dispatching | `src/effects/engine.ts` (`perform`) |
+| An ambiguous outcome requires reconciliation | `unknown` effect state, job moved to `held`, only an operator decision moves it out | `src/effects/engine.ts` (`dispatch`), `src/core/store.ts` (`hold`, `resolveEffect`) |
+| A takeover cannot reuse an operator resend approval | query first, then require receiver deduplication or a single-use operator approval before another dispatch | `src/effects/engine.ts` (`dispatch`), [adapters.md](docs/adapters.md#when-the-runtime-resends) |
+| An untrusted Linux adapter needs a verified private network | private network namespace, SDK egress proxy with a manifest allowlist | [security.md](docs/security.md) |
+| Linux adapters receive a private writable workspace | read-only root, private `/tmp`, one work directory per attempt | [security.md](docs/security.md) |
 
-What Blood Pool does **not** claim is exactly-once delivery to a destination that neither
-deduplicates on the effect key nor answers a lookup. In that case it stops and asks: a duplicate
-external effect is never produced silently, and the price is a job that waits for an operator.
-
-Measured results, including how this compares with other queues, are in
-[comparison.md](docs/comparison.md).
+An interrupted request can still be applied by the receiver. A missing receipt alone cannot establish that it is safe to repeat. Verify the destination before approving a resend. No queue guarantees exactly-once writes to arbitrary external services.
 
 ## Requirements
 
-- Node 22.6 or newer (`engines` in `package.json`).
-- Postgres 14 or newer (`src/db/schema.sql`).
-- Linux with `bubblewrap` and a systemd user session, for the sandbox (`src/sandbox`).
-  [security.md](docs/security.md) lists what the sandbox does and does not isolate.
+- Node.js 22.6+ and PostgreSQL 14+.
+- **Linux SDK workers** need bubblewrap, systemd user scopes and cgroup v2. Run the worker as a regular user.
+- **Offline VM workers** need the [Olostep CLI](https://github.com/olostep-api/blood-sandbox) with a working base guest. Tested on Apple Silicon. No browser or hosted API key required.
 
 ## Install and run
 
-```bash
-npm ci                                        # 1  dependencies (pg, typescript)
-npm run build                                 # 2  tsc -> dist/
-export DATABASE_URL='postgres://bp:bp@127.0.0.1:5432/bp_dev'   # 3  environment
-export BP_DESTINATION_ECHO_URL='http://127.0.0.1:9000/echo'
-export BP_DESTINATION_REPORT_URL='http://127.0.0.1:9000/report'
-export BP_ALLOW_DEGRADED_ISOLATION=1          #    see "Isolation on the reference host"
-npm run migrate                               # 4  applies src/db/schema.sql
-npm run api                                   # 5  terminal 1: HTTP API on BP_API_PORT (8080)
-npm run worker                                # 6  terminal 2: claims and runs jobs
-bp submit --adapter echo --payload '{"message":"hello"}'        # 7
-bp status <job-id> --include steps,effects,events               # 8
-bp capabilities                               # 9  what this host's sandbox provides
-bp resolve <effect-key> --decision confirm --reason 'checked the destination' \
-  --operator <name> --receipt '{"id":"..."}'  # 10 settle a held effect
+Use a development database owned by your Postgres role. The demo creates and drops its own random schema and temporary work directory. It checks that two identical submissions yield a single completed job.
+
+```sh
+npm ci
+npm run build
+export DATABASE_URL='postgres://bp:bp@127.0.0.1:5432/bp_dev'
+npm run demo
 ```
 
-Notes on those commands, all checked against the code:
+On Linux the demo uses an ephemeral loopback receiver and the bundled echo adapter. For the offline VM demo set `BP_OLOSTEP_BIN` to the absolute path of a verified installation before running `npm run demo`.
 
-- `bp` is the package bin (`package.json` → `dist/cli.js`). `npm ci` installs dependencies only, so
-  until the bin is linked run the same commands as `node dist/cli.js …`.
-- Step 3 must export a URL for **every** destination any manifest in `BP_ADAPTERS_DIR` names.
-  The bundled `adapters/` directory holds `echo` and `report`, so both variables are needed; a
-  manifest whose destination has no `BP_DESTINATION_<ID>_URL` makes `bp api` and `bp worker` exit
-  non-zero at startup (`src/api/config.ts`, `buildDrivers`). `<ID>` is the destination id uppercased
-  with every character outside `[A-Za-z0-9]` replaced by `_`.
-- `npm run migrate` and `bp migrate` apply the same idempotent schema and print `schema version 1`.
-  `bp migrate --json` prints `{"schema_version": 1}`.
-- `bp submit` accepts `--adapter`, `--payload <json|@file>`, `--tenant`, `--idempotency-key` and
-  `--priority`. `max_attempts`, `run_after`, `deadline` and `code_version` are accepted by
-  `POST /v1/jobs` but have no CLI flag.
-- CLI exit codes: `0` success, `1` an error response or a runtime failure, `2` bad usage.
+### Run persistent jobs
+
+Use the same database and settings for both processes. Select **one** adapter directory per worker. The API listens on loopback by default. Keep it private because the operator endpoints have no built-in authentication.
+
+**Linux** · The bundled adapters require real receiving endpoints. Replace these example addresses with your own. Configure query support and deduplication only if the destination honors them.
+
+```sh
+export BP_DESTINATION_ECHO_URL='http://127.0.0.1:9000/echo'
+export BP_DESTINATION_REPORT_URL='http://127.0.0.1:9000/report'
+```
+
+**Offline VM** · Use the included byte-count example. See the [guest contract](docs/adapters.md#offline-vm-commands) for how payloads, results and limits work.
+
+```sh
+export BP_OLOSTEP_BIN="$(command -v blood-sandbox)"
+export BP_ADAPTERS_DIR="$PWD/examples/offline"
+export BP_CONCURRENCY=1
+```
+
+After choosing a mode, run the migration once. Start the API and worker in separate terminals with the same settings. The commands below work from a source checkout without installing a global bin.
+
+```sh
+npm run migrate
+npm run api
+npm run worker
+node dist/cli.js capabilities
+node dist/cli.js submit --adapter size --payload '{"message":"hello"}' --idempotency-key size-1
+node dist/cli.js status <job-id> --include steps,effects,events
+```
+
+Use `--adapter echo` in the Linux example. The VM example returns `{"bytes":20}`, counting the compact JSON and its newline. For the rest of this guide, `bp` means `node dist/cli.js` or the linked package binary. See [operator commands](docs/operations.md) for recovery and [measurements](docs/comparison.md) for benchmark conditions.
 
 ### Environment
 
@@ -89,6 +89,8 @@ Read by `bp api` and `bp worker` (`src/api/config.ts`, `src/db/pool.ts`):
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | none | Required. `createPool` throws `DATABASE_URL is not set` without it. |
+| `BP_OLOSTEP_BIN` | unset | Absolute path to the Olostep CLI. Selects the offline backend explicitly. |
+| `BP_API_HOST` | `127.0.0.1` | Bind address. Protect any non-loopback listener. |
 | `BP_ADAPTERS_DIR` | `<package root>/adapters` | Directory of adapter directories, each with a `manifest.json`. |
 | `BP_WORK_ROOT` | `<tmpdir>/bp-work` | Parent of the per-attempt work directories. |
 | `BP_CONCURRENCY` | `4` | Attempts this worker runs at once. Integer ≥ 1. |
@@ -190,34 +192,13 @@ bp resolve <effect-key> --decision resend  --reason '...' --operator <name>
 bp resolve <effect-key> --decision abandon --reason '...' --operator <name>
 ```
 
-`confirm` states that the effect happened and stores the receipt you supply; later attempts return
-that receipt without sending anything. `resend` authorises another dispatch — but only when the
-driver can query the destination and the key already has a recorded outcome; otherwise the runtime
-holds the job again. `abandon` records that the effect will never be applied; the job is retried and
-ends `failed` once its attempts are exhausted. Check the destination before `confirm`.
-[operations.md](docs/operations.md#the-held-state) has the exact preconditions, the events to read
-and what each decision does to the job.
+Use `confirm` with evidence of acceptance. `resend` grants one lookup and, on a miss, one new send. It cannot make an unqueryable destination safe. `abandon` stops future dispatches. See [operator decisions](docs/operations.md#the-held-state).
 
 ## Isolation on the reference host
 
-The sandbox measures its own boundaries at startup. On the reference host the probe reports:
+The Linux worker measures its boundaries at startup. It uses a private PID namespace with private procfs when available. Where the kernel blocks a fresh mount, the worker can instead verify an empty, read-only `/proc`. The reference host passed the isolation checks in this mode without a degraded-isolation override. Applications that need procfs still require a compatible host.
 
-```
-filesystem: true    pid: false    network: true    egress_allowlist: true
-cgroup_cpu: true    cgroup_memory: true    cgroup_pids: true
-```
-
-`pid` is `false` because a fresh procfs cannot be mounted there
-(`bwrap: Can't mount proc on /proc: Operation not permitted`), so the host's `/proc` is bound
-read-only and **host processes are visible to an adapter**.
-
-An `untrusted` manifest requires the `pid` boundary, so on this host every `untrusted` adapter — both
-reference adapters included — is refused unless the runtime is created with
-`allowDegradedIsolation`. `BP_ALLOW_DEGRADED_ISOLATION=1` is that opt-in: it waives the `pid`
-boundary and nothing else, and each attempt records a `degraded_isolation` event. Without it,
-admission declines an untrusted job with `isolation_unavailable` and nothing runs. Run
-`bp capabilities` on every host you deploy to; [security.md](docs/security.md) explains what the
-missing boundary exposes.
+The offline worker requires a reviewed command and a working VM. It never falls back to executing a command on the host. Neither mode has been independently audited for hostile tenants. See [security](docs/security.md).
 
 ## When not to use it
 
@@ -230,10 +211,20 @@ missing boundary exposes.
 - **You need to separate mutually hostile tenants on one machine.** The sandboxes share the host
   kernel and apply no system call filter; [security.md](docs/security.md) says what that leaves
   open.
-- **You cannot run Linux with `bubblewrap` and a systemd user session.** The sandbox is not optional
-  for an `untrusted` adapter.
+- **You need the SDK socket inside an Olostep guest.** The VM path accepts offline JSON commands only.
 - **You want a queue whose throughput is the deciding factor.** The measured numbers, and what they
   do and do not cover, are in [comparison.md](docs/comparison.md).
+
+## Verification
+
+[Recovery and strict worker results](bench/results/strict/README.md) cover 16 failure cases and a separate 864-job run. The Linux suite includes a deterministic Olostep protocol fixture. To test actual VM execution on a compatible host, set `BP_TEST_OLOSTEP_BIN` to the absolute CLI path and use a disposable PostgreSQL database.
+
+```sh
+npm run build
+node --test dist/__tests__/offline.test.js
+```
+
+Use `npm test` on the Linux reference setup for all worker, sandbox, API, database and recovery checks.
 
 ## Documents
 
@@ -243,7 +234,8 @@ missing boundary exposes.
 | [docs/operations.md](docs/operations.md) | Running it: migration, processes, limits, `held`, the sweeper, worker death, diagnosis |
 | [docs/adapters.md](docs/adapters.md) | Writing an adapter: SDK, steps, effects, egress, manifest, control protocol |
 | [docs/security.md](docs/security.md) | What the sandbox isolates, what it does not, and the operator checklist |
-| [docs/comparison.md](docs/comparison.md) | Measured correctness and throughput against other queues |
+| [docs/comparison.md](docs/comparison.md) | Comparative correctness and separate Blood Pool throughput |
+| [Offline runtime experiment](bench/olostep-2026-12-30/README.md) | Original backend measurements on two different hosts, before the integration |
 | [bench/README.md](bench/README.md) | The correctness harness and how to reproduce a run |
-| [docs/design.md](docs/design.md), [docs/evaluation.md](docs/evaluation.md), [ROADMAP.md](ROADMAP.md) | The design proposal, how a claim would be earned, and what is planned |
+| [docs/design.md](docs/design.md), [docs/evaluation.md](docs/evaluation.md), [ROADMAP.md](ROADMAP.md) | Pre-implementation proposals kept for reference |
 | [docs/research/README.md](docs/research/README.md) | The research archive, indexed by topic |

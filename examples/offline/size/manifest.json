@@ -1,0 +1,11 @@
+{
+  "name": "size",
+  "version": "1",
+  "runtime": "olostep",
+  "trust": "trusted",
+  "command": ["/bin/sh", "-c", "n=$(wc -c); printf '{\"bytes\":%s}\\n' \"$n\""],
+  "resources": { "timeout_ms": 10000 },
+  "egress": [],
+  "destinations": {},
+  "stop": { "signal": "SIGTERM", "grace_ms": 500 }
+}

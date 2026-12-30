@@ -261,3 +261,23 @@ test('cancellation during a query prevents a second dispatch after a negative an
   assert.deepEqual(receiver.calls, []);
   assert.equal(receiver.applied.length, 0);
 });
+
+test('an authorized resend is consumed once even if its worker dies during dispatch', async () => {
+  const { store, engine, receiver } = setup({ dedupe: false, query: true });
+  const initial = await store.take();
+  await store.beginEffect(initial, req);
+  await store.recordAttempt(initial, req.effect_key, { outcome: 'unknown', error: 'interrupted' });
+  await store.hold(initial, 'interrupted');
+  await store.resolveEffect(req.effect_key, { ...operator, decision: 'resend' });
+  const gate = receiver.freezeNext();
+  const resend = engine.perform(await store.take('B'), req);
+  await gate.entered;
+  store.expire();
+  const takeover = await engine.perform(await store.take('C'), req);
+  gate.release();
+  assert.deepEqual(await resend, fenced);
+  assert.ok(takeover.ok && takeover.value.status === 'unknown');
+  assert.equal(store.job.state, 'held');
+  assert.deepEqual(receiver.calls, ['query:2', 'send:2', 'query:3']);
+  assert.equal(receiver.applied.length, 1);
+});

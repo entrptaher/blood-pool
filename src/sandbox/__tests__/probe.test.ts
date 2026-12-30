@@ -18,13 +18,26 @@ test('probe reports every boundary as a boolean with a detail', async (t) => {
   t.diagnostic(`capabilities ${JSON.stringify(caps)}`);
 });
 
-test('probe pid flag matches whether a fresh procfs hides host processes', async () => {
+test('probe requires a private pid namespace and hides the host with private or empty procfs', async t => {
   const { capabilities: caps } = await hostReport();
   const r = run('bwrap', ['--ro-bind', '/', '/', '--unshare-pid', '--proc', '/proc', '/bin/sh', '-c', `cat /proc/${process.pid}/stat 2>/dev/null; echo ok`]);
   const hostStart = readFileSync('/proc/self/stat', 'utf8').split(') ').pop()!.split(' ')[19]!;
   const isolated = r.status === 0 && !r.stdout.includes(hostStart);
-  assert.equal(caps.pid, isolated, r.stderr);
-  if (!isolated) assert.match(caps.detail.pid!, /host process visibility is not isolated/);
+  assert.equal(caps.detail.procfs, isolated ? 'private' : 'empty');
+  if (!caps.pid) {
+    assert.equal(caps.detail.pid_namespace, 'unavailable');
+    return;
+  }
+  const plan = await makePlan(t, manifest({
+    command: nodeCommand(`emit({pid: process.pid, host: fs.existsSync('/proc/${process.pid}/stat'),
+      empty: fs.readdirSync('/proc').length === 0})`),
+  }));
+  const h = await (await hostSandbox()).launch(plan);
+  assert.equal((await h.wait()).code, 0);
+  const actual = readJson(h.stdoutPath);
+  assert.ok(actual.pid <= 2);
+  assert.equal(actual.host, false);
+  assert.equal(actual.empty, !isolated);
 });
 
 test('probe network flag matches reachability of a host TCP port', async (t) => {

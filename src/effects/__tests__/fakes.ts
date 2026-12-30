@@ -22,6 +22,7 @@ export class Stores implements Pick<JobStore, 'claim' | 'hold'>,
   };
   readonly effects = new Map<string, EffectRecord>();
   readonly calls: string[] = [];
+  private grants = new Set<string>();
 
   expire() {
     assert.ok(this.job.lease_until);
@@ -61,7 +62,8 @@ export class Stores implements Pick<JobStore, 'claim' | 'hold'>,
     this.calls.push('begin');
     if (!this.owns(claim)) return fenced;
     const previous = this.effects.get(req.effect_key);
-    if (previous) return { ok: true, value: { effect: structuredClone(previous), created: false } };
+    if (previous) return { ok: true, value: { effect: structuredClone(previous), created: false,
+      ...(this.grants.delete(req.effect_key) ? { resendAuthorized: true as const } : {}) } };
     const effect: EffectRecord = {
       ...structuredClone(req), job_id: this.job.job_id, step_ordinal: req.step_ordinal ?? null,
       state: 'intent', attempts: 0, receipt: null, last_error: null,
@@ -111,6 +113,7 @@ export class Stores implements Pick<JobStore, 'claim' | 'hold'>,
     } else {
       row.state = req.decision === 'abandon' ? 'abandoned' : 'intent';
     }
+    if (req.decision === 'resend') this.grants.add(key);
     row.updated_at = this.timestamp;
     this.job.state = 'pending';
     this.job.terminal_reason = null;

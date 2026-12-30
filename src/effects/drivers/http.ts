@@ -8,9 +8,8 @@ export interface HttpDriverOptions {
   /** POST the JSON request. The successful response body is the receipt. */
   url: string | URL;
   /**
-   * GET ?key=<effect_key> returns { found, receipt? }. A 404 or found:false
-   * authorizes another POST, so a non-deduplicating receiver must also
-   * account for requests still in flight when answering this lookup.
+   * GET ?key=<effect_key> returns { found, receipt? }. A miss alone
+   * cannot rule out an in-flight request. The engine checks resend authority.
    */
   queryUrl?: string | URL;
   /** The receiver guarantees deduplication on Idempotency-Key. */

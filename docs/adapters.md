@@ -250,16 +250,7 @@ The key alone identifies the effect:
 If the key is already recorded but unresolved, the engine asks the destination first, provided its
 driver supports queries. "Found" confirms the effect; a failed query is `unknown`.
 
-"Not found" allows a send **only when a second send cannot duplicate the effect**: the destination
-deduplicates on the effect key, or the key already has a recorded outcome. A destination that does
-not deduplicate can only be asked about effects it has already applied, so a miss cannot exclude a
-request that a previous attempt left in flight. For such a destination the engine records `unknown`
-and holds the job instead of sending, and the same happens when the driver cannot query at all.
-
-> **An operator's `resend` decision does not cause a send when the driver cannot query.** The engine
-> cannot distinguish that authorization from another dispatch still in flight, so it holds the job
-> again. Such an effect can be settled with `confirm` or `abandon`. On a key that was never
-> dispatched, the first `resend` also holds: recording the outcome is what makes the next one send.
+A lookup miss can occur while an older POST is in flight. The receiver must deduplicate on the key or an operator must explicitly authorize one resend after investigating. The store consumes that approval before lookup. If the worker crashes, its successor must not infer permission from past attempts. With no query support, the job goes back to review.
 
 Declare each effect once per attempt. A second concurrent declaration of the same key is treated as
 an unresolved replay, so without a query endpoint it holds the job.
@@ -382,9 +373,7 @@ throws a `ManifestError` whose `problems` array lists every problem found.
   so a misspelled `memory_byte` silently gives you the default.
 - **Do not set `pids` close to the minimum.** On the reference host, a trivial Node 22 adapter could
   not start at 4, hung until its timeout at 8 and ran at 12. The reference adapters use 32.
-- **`destinations` is not enforced by the sandbox, the control server or the effect engine.** The
-  engine sends to any destination it has a driver for. A destination without a driver makes the engine
-  throw, which reaches the adapter as an `internal` error after the intent row has been written.
+- **The worker checks `destinations`** before handing an effect to the engine. Every declared destination must have a driver at startup.
 
 ### Egress entries
 
@@ -499,3 +488,13 @@ The suite does not accept an adapter as an argument; `echo` and `report` are nam
 `src/sdk/__tests__/conformance.test.ts`. To cover your own adapter, add tests there for at least a
 resume, a replay with a new generation that yields the same effect keys, and a fenced effect. Because
 the suite runs outside the sandbox, it does not test the manifest, the mounts or the resource limits.
+
+## Offline VM commands
+
+Select a dedicated worker with `BP_OLOSTEP_BIN` or pass `olostepBinary` to `createRuntime`. Use the same setting on the API to expose the corresponding capability probe. The [example](../examples/offline/size/manifest.json) requires a reviewed, operator-owned manifest with `runtime: "olostep"`, `trust: "trusted"`, no destinations and no egress. A worker refuses a directory containing an incompatible manifest. Keep adapter names distinct across workers sharing a queue.
+
+Each attempt launches a fresh [Olostep base shell](https://github.com/olostep-api/blood-sandbox/blob/c5e548a9d8a1360311cfdb97c26764b11fa5f4df/docs/cli.md#linux-shell). The guest executes fixed absolute argv. Stdin is the JSON payload followed by one newline. The input including command framing must fit 1 MiB. Write one UTF-8 JSON value to stdout. Combined stdout and stderr are bounded at 1 MiB. No database credentials, control socket or host directories enter the guest. The host records the output as step zero. Recovery uses a matching completed checkpoint or repeats the offline computation.
+
+The base guest has fixed 512 MiB memory and upstream CPU and process limits. Omit custom CPU and PID limits. Set a wall timeout of at most one hour. The host enforces milliseconds including startup and sets the guest TTL in whole seconds rounded up. A failed probe or unavailable CLI prevents execution. There is no unsandboxed retry.
+
+Verified with Olostep v0.1.11 on Apple Silicon. The [upstream security policy](https://github.com/olostep-api/blood-sandbox/blob/c5e548a9d8a1360311cfdb97c26764b11fa5f4df/SECURITY.md) limits the preview to reviewed workloads. This mode does not support SDK steps, network requests or paid effects from the guest.

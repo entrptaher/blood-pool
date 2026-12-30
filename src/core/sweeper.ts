@@ -13,7 +13,7 @@ export interface SweepOptions {
 
 /**
  * `scanned` counts every job processed. It exceeds `released + failed` only when an exhausted job
- * with an `unknown` effect was parked in `held`.
+ * with an unresolved effect was parked in `held`.
  */
 export interface SweepResult {
   scanned: number;
@@ -26,7 +26,7 @@ const DEFAULT_LIMIT = 100;
 /**
  * `attempts` is left alone: the claim already counted the attempt and an expired lease consumes it.
  * The outcome and event kind match what `claim` records when it takes over an expired lease.
- * An exhausted job with an `unknown` effect goes to `held`, as `fail` in the store does, because
+ * An exhausted job with an unresolved effect goes to `held`, as `fail` in the store does, because
  * only a held job can still receive an operator decision.
  */
 const SWEEP = `
@@ -34,7 +34,7 @@ with expired as materialized (
   select j.job_id, j.lease_owner, j.lease_generation, j.lease_until,
          case
            when j.attempts < j.max_attempts then 'pending'
-           when exists (select 1 from bp_effects e where e.job_id = j.job_id and e.state = 'unknown') then 'held'
+           when exists (select 1 from bp_effects e where e.job_id = j.job_id and e.state in ('unknown', 'intent')) then 'held'
            else 'failed'
          end as next,
          'lease expired after attempt ' || j.attempts || ' of ' || j.max_attempts as reason
@@ -57,6 +57,10 @@ with expired as materialized (
      and j.state = 'running' and j.lease_until < now()
   returning j.job_id, j.state, j.attempts, j.max_attempts,
             x.lease_owner, x.lease_generation, x.lease_until, x.reason
+), uncertain as (
+  update bp_effects e set state = 'unknown', resend_authorized = false,
+         last_error = 'lease expired before dispatch outcome was recorded', updated_at = now()
+    from swept s where s.state = 'held' and e.job_id = s.job_id and e.state = 'intent'
 ), ended as (
   update bp_attempts a
      set ended_at = now(),

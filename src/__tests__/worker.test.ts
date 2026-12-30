@@ -252,9 +252,10 @@ test('tenant admission releases a claim without spending the last attempt', asyn
 
 test('missing pid isolation keeps untrusted work pending with bounded exponential backoff', async t => {
   const { runtime, submit, posts, workRoot } = await setup(t, 200, { allowDegradedIsolation: undefined });
+  const caps = await runtime.sandbox.probe();
+  t.mock.method(runtime.sandbox, 'probe', async () => ({ ...caps, pid: false }));
   const id = await submit(1);
   await runtime.start();
-  assert.equal((await runtime.sandbox.probe()).pid, false, 'requires the reference host');
   await until(() => store.listEvents(id), events => events.filter(e => e.kind === 'released').length >= 3);
   await delay(350);
   const job = await store.getJob(id);

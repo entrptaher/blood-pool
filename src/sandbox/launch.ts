@@ -106,6 +106,7 @@ export async function launchSandbox(plan: SandboxPlan, report: ProbeReport, opts
   assertIsolation(manifest, caps, opts.allowDegradedIsolation === true);
   checkInvocation(plan.invocation);
 
+  if (manifest.runtime === 'olostep') throw new LaunchError('offline VM job cannot run in bubblewrap');
   const bwrap = findBinary('bwrap', opts.bwrapPath);
   if (!bwrap) throw new IsolationUnavailableError(manifest.trust, ['filesystem'], { filesystem: 'bwrap not found' });
   const systemdRun = findBinary('systemd-run', opts.systemdRunPath);
@@ -150,9 +151,11 @@ export async function launchSandbox(plan: SandboxPlan, report: ProbeReport, opts
   };
 
   try {
+    let proxyDir = '';
     let egressHost = externalEgress;
     if (!egressHost) {
       const dir = mkdtempSync('/tmp/bp-egress-');
+      proxyDir = dir;
       cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
       const hook = opts.onEgressRequest;
       const proxy: EgressProxy = await startEgressProxy({
@@ -178,7 +181,7 @@ export async function launchSandbox(plan: SandboxPlan, report: ProbeReport, opts
     const unit = newUnitName();
     const args = [
       ...scopeArgs(unit, limits),
-      '/bin/sh', '-c', SUPERVISOR_SCRIPT, 'bp-supervisor',
+      '/bin/sh', '-c', SUPERVISOR_SCRIPT, 'bp-supervisor', proxyDir,
       bwrap,
       ...bwrapArgs({
         workDir,

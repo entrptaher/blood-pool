@@ -41,7 +41,8 @@ const connect = (opts, send) => new Promise((res) => {
 });
 (async () => {
   const mounts = {};
-  for (const l of fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\\n')) {
+  const masked = fs.readdirSync('/proc').length === 0;
+  if (!masked) for (const l of fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\\n')) {
     const f = l.split(' ');
     if (f.length > 6) mounts[f[4]] = { ro: f[5].split(',').includes('ro'), type: f[f.indexOf('-') + 1] };
   }
@@ -57,7 +58,7 @@ const connect = (opts, send) => new Promise((res) => {
     seesHostProc: can(() => { if (fs.readFileSync('/proc/' + a.hostPid + '/stat', 'utf8').split(') ').pop().split(' ')[19] !== a.hostStart) throw 0; }),
     selfIsSelf: (() => { try { return fs.readlinkSync('/proc/self') === String(process.pid); } catch { return false; } })(),
     signalsHost: a.hostPid !== process.pid && can(() => process.kill(a.hostPid, 0)),
-    netns: fs.readlinkSync('/proc/self/ns/net'),
+    masked, netns: masked ? null : fs.readlinkSync('/proc/self/ns/net'),
     interfaces: Object.keys(require('os').networkInterfaces()),
     reachedTcp: (await connect({ host: '127.0.0.1', port: a.port })) !== null,
     egress: a.egress ? await connect({ path: a.egress }, JSON.stringify({ id: 1, method: 'fetch', params: { url: 'http://probe.invalid/' } }) + '\\n') : null,
@@ -78,7 +79,8 @@ interface Observed {
   seesHostProc: boolean;
   selfIsSelf: boolean;
   signalsHost: boolean;
-  netns: string;
+  masked: boolean;
+  netns: string | null;
   interfaces: string[];
   reachedTcp: boolean;
   egress: string | null;
@@ -180,7 +182,7 @@ async function probeNamespaces(opts: ProbeOptions, report: ProbeReport): Promise
 
   try {
     const [base, fresh, ns] = await Promise.all([
-      trial({}),
+      trial({ diagnosticProc: true }),
       trial({ pidNamespace: true, freshProc: true }),
       trial({ pidNamespace: true }),
     ]);
@@ -198,29 +200,30 @@ async function probeNamespaces(opts: ProbeOptions, report: ProbeReport): Promise
     ].filter(Boolean);
     set('filesystem', leaks.length === 0, leaks.length ? leaks.join(', ') : 'read-only root, private /tmp, writable /work only');
 
-    report.pidNamespace = !!ns.seen && ns.seen.pid <= 2 && !ns.seen.signalsHost;
+    report.pidNamespace = !!ns.seen && ns.seen.pid <= 2 && ns.seen.masked && !ns.seen.seesHostProc && !ns.seen.signalsHost;
     const p = fresh.seen;
     if (p && p.pid <= 2 && p.selfIsSelf && !p.seesHostProc && !p.signalsHost) {
       report.pidNamespace = true;
       report.freshProc = true;
       set('pid', true, 'private pid namespace with its own procfs');
     } else if (report.pidNamespace) {
-      set('pid', false, `host process visibility is not isolated: a fresh procfs is unavailable (${fresh.err || 'host processes visible'}), so host /proc is bound read-only; signals stay inside a private pid namespace`);
+      set('pid', true, 'private pid namespace with empty read-only /proc (fresh procfs unavailable)');
     } else {
       set('pid', false, `host process visibility is not isolated and no private pid namespace: ${ns.err || 'host pid reachable'}`);
     }
+    caps.detail.procfs = report.freshProc ? 'private' : 'empty';
     caps.detail.pid_namespace = report.pidNamespace ? 'available' : 'unavailable';
 
     const sock = join(root, `e-${randomBytes(4).toString('hex')}.sock`);
     const proxy = await startEgressProxy({ socketPath: sock, allowlist: ['allowed.invalid'] });
     try {
-      const n = await trial({ pidNamespace: report.pidNamespace, freshProc: report.freshProc, netNamespace: true, binds: [...baseBinds, { host: sock, inside: sock, socket: true }] }, sock);
+      const n = await trial({ pidNamespace: report.pidNamespace, freshProc: report.freshProc, diagnosticProc: !report.freshProc, netNamespace: true, binds: [...baseBinds, { host: sock, inside: sock, socket: true }] }, sock);
       if (!n.seen) {
         set('network', false, `bwrap --unshare-net failed: ${n.err}`);
         set('egress_allowlist', false, 'requires a private network namespace');
         return;
       }
-      const isolated = !n.seen.reachedTcp && n.seen.netns !== readlinkSync('/proc/self/ns/net') && n.seen.interfaces.every((i) => i === 'lo');
+      const isolated = !n.seen.reachedTcp && !!n.seen.netns && n.seen.netns !== readlinkSync('/proc/self/ns/net') && n.seen.interfaces.every((i) => i === 'lo');
       set('network', isolated, isolated ? 'private network namespace; host TCP port unreachable' : 'sandbox could reach the host network');
       let code: unknown;
       try {

@@ -205,8 +205,7 @@ export function createApiServer({ store, effects, sandbox, port, host }: ApiServ
           server.removeListener('error', reject);
           resolve();
         };
-        if (host === undefined) server.listen(port, ready);
-        else server.listen(port, host, ready);
+        server.listen(port, host ?? '127.0.0.1', ready);
       }),
     stop: () =>
       new Promise<void>((resolve, reject) => {

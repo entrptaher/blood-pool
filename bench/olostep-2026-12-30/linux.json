@@ -1,0 +1,262 @@
+{
+  "node": "v22.23.5",
+  "coldMs": [
+    149.17592000000002,
+    139.89937500000002,
+    148.65866399999993,
+    182.88249899999994,
+    118.14009800000008,
+    147.144183,
+    122.581009,
+    131.5420590000001,
+    145.6276879999998,
+    154.21282499999984,
+    131.46044700000039,
+    147.52701700000034,
+    145.92649600000004,
+    146.8378130000001,
+    128.7153699999999,
+    150.12713699999995,
+    157.4858549999999,
+    125.40010699999993,
+    141.54932099999996,
+    165.92514299999948,
+    137.458525,
+    138.01321600000028,
+    129.26364300000023,
+    151.93020100000012,
+    150.21097199999986,
+    149.53364600000077,
+    110.75929600000018,
+    159.75497900000028,
+    130.52788800000053,
+    131.1607180000001
+  ],
+  "warmMs": [
+    88.41977800000018,
+    70.10358299999984,
+    67.06186099999991,
+    50.91434000000004,
+    39.80379400000038,
+    19.071006000000125,
+    20.352188000000297,
+    68.32045900000003,
+    54.70971300000019,
+    43.613668999999845,
+    70.02422500000011,
+    49.07396999999992,
+    48.15475100000003,
+    39.854951999999685,
+    69.12738999999965,
+    55.75923700000021,
+    43.32718999999997,
+    37.655393000000004,
+    62.27994899999976,
+    44.85988899999984,
+    33.92267300000003,
+    71.04908199999954,
+    58.561319999999796,
+    62.532186999999794,
+    61.58764000000065,
+    39.29974800000036,
+    39.04321399999935,
+    39.8072089999996,
+    59.65041400000064,
+    32.70881200000076
+  ],
+  "probes": [
+    110.45673199999999,
+    96.00056799999999,
+    106.31051300000001,
+    138.90679699999998,
+    90.36151000000007,
+    91.03900699999997,
+    104.79438899999991,
+    88.09318700000017,
+    92.19674299999997,
+    116.603613,
+    84.31731400000035,
+    99.12792000000036,
+    92.537644,
+    107.51063300000033,
+    85.48697799999991,
+    95.87348800000018,
+    111.45267599999988,
+    81.70580599999994,
+    80.69854600000008,
+    117.8246139999992,
+    94.2211500000003,
+    88.11772400000063,
+    105.18639699999949,
+    90.06380300000001,
+    106.38139899999987,
+    98.82391300000018,
+    91.43188499999997,
+    112.55677300000025,
+    97.27260600000045,
+    88.37041299999964
+  ],
+  "lifecycle": [
+    {
+      "type": "memory",
+      "peak": {
+        "rssKiB": 81104,
+        "controllerKiB": 71592,
+        "scopePeakBytes": 2244608,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 269.64087500000005
+    },
+    {
+      "type": "cancel",
+      "peak": {
+        "rssKiB": 81224,
+        "controllerKiB": 71600,
+        "scopePeakBytes": 2244608,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": null,
+        "signal": "SIGTERM",
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 14.463294999999562
+    },
+    {
+      "type": "death",
+      "peak": {
+        "rssKiB": 73336,
+        "controllerKiB": 63856,
+        "scopePeakBytes": 2248704,
+        "pidCount": 7
+      },
+      "exit": [
+        null,
+        "SIGKILL"
+      ],
+      "goneMs": 6.522313999999824
+    },
+    {
+      "type": "memory",
+      "peak": {
+        "rssKiB": 74496,
+        "controllerKiB": 64840,
+        "scopePeakBytes": 2252800,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 272.2926719999996
+    },
+    {
+      "type": "cancel",
+      "peak": {
+        "rssKiB": 73156,
+        "controllerKiB": 63568,
+        "scopePeakBytes": 2248704,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": null,
+        "signal": "SIGTERM",
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 3.30486799999926
+    },
+    {
+      "type": "death",
+      "peak": {
+        "rssKiB": 73600,
+        "controllerKiB": 63908,
+        "scopePeakBytes": 2248704,
+        "pidCount": 7
+      },
+      "exit": [
+        null,
+        "SIGKILL"
+      ],
+      "goneMs": 16.505256999998892
+    },
+    {
+      "type": "memory",
+      "peak": {
+        "rssKiB": 73376,
+        "controllerKiB": 63956,
+        "scopePeakBytes": 2248704,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 269.9720619999989
+    },
+    {
+      "type": "cancel",
+      "peak": {
+        "rssKiB": 73824,
+        "controllerKiB": 64192,
+        "scopePeakBytes": 2514944,
+        "pidCount": 7
+      },
+      "exit": {
+        "code": null,
+        "signal": "SIGTERM",
+        "timedOut": false,
+        "oom": false
+      },
+      "goneMs": 5.025718000000779
+    },
+    {
+      "type": "death",
+      "peak": {
+        "rssKiB": 73452,
+        "controllerKiB": 63876,
+        "scopePeakBytes": 2248704,
+        "pidCount": 7
+      },
+      "exit": [
+        null,
+        "SIGKILL"
+      ],
+      "goneMs": 15.352919000000838
+    }
+  ],
+  "caps": {
+    "filesystem": true,
+    "pid": false,
+    "network": true,
+    "egress_allowlist": true,
+    "cgroup_cpu": true,
+    "cgroup_memory": true,
+    "cgroup_pids": true,
+    "detail": {
+      "filesystem": "read-only root, private /tmp, writable /work only",
+      "pid": "host process visibility is not isolated: a fresh procfs is unavailable (bwrap: Can't mount proc on /proc: Operation not permitted), so host /proc is bound read-only; signals stay inside a private pid namespace",
+      "network": "private network namespace; host TCP port unreachable",
+      "egress_allowlist": "egress proxy reachable over a unix socket and denies unlisted hosts",
+      "cgroup_cpu": "CPUQuota applied in a systemd user scope",
+      "cgroup_memory": "MemoryMax and MemorySwapMax=0 applied in a systemd user scope",
+      "cgroup_pids": "TasksMax applied in a systemd user scope",
+      "pid_namespace": "available"
+    }
+  },
+  "initialProbeMs": 136.364653,
+  "coldBadExit": 23,
+  "warmBadExit": 23,
+  "validated": "512 257047 1007 131\n"
+}

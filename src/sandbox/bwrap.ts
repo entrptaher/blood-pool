@@ -18,6 +18,8 @@ export interface BwrapSpec {
   binds: Bind[];
   pidNamespace: boolean;
   freshProc: boolean;
+  /** Only the built-in mount/network diagnostic needs a read-only host procfs view. */
+  diagnosticProc?: boolean;
   netNamespace: boolean;
   env: Record<string, string>;
   command: string[];
@@ -58,7 +60,8 @@ export function bwrapArgs(spec: BwrapSpec): string[] {
   if (spec.netNamespace) a.push('--unshare-net');
   a.push('--die-with-parent', '--new-session', '--uid', '65534', '--gid', '65534');
   if (spec.freshProc) a.push('--proc', '/proc');
-  else a.push('--ro-bind', '/proc', '/proc');
+  else if (spec.diagnosticProc) a.push('--ro-bind', '/proc', '/proc');
+  else a.push('--dir', '/proc'); // empty under the read-only root, never expose host processes
   a.push('--remount-ro', '/', '--chdir', SANDBOX_WORK_DIR);
   if (spec.statusFd !== undefined) a.push('--json-status-fd', String(spec.statusFd));
 

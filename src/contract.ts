@@ -152,6 +152,8 @@ export interface EffectResolveRequest {
 export type TrustLevel = 'trusted' | 'untrusted';
 
 export interface AdapterManifest {
+  /** Guest command protocol is opt-in. The default is the SDK socket protocol. */
+  runtime?: 'olostep' | 'bubblewrap';
   name: string;
   version: string;
   /** argv. The runtime passes the job on stdin and the control API over BP_CONTROL_SOCKET. */

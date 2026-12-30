@@ -5,9 +5,9 @@ what it does not, and which parts the operator must handle. It describes `src/sa
 `src/control` and `src/effects`. [adapters.md](adapters.md) covers the same interfaces from the
 adapter author's side.
 
-**On the reference host, the sandbox isolates files, network, memory, CPU and process count. It does
-not hide host processes.** The sandboxes also share the host's kernel, with no system call filter. Do
-not rely on it alone to separate mutually hostile tenants.
+**Linux.** On the reference host, workers isolate host processes with a private PID namespace and an empty `/proc`. The kernel is shared and there is no syscall filter. Keep mutually hostile tenants on separately reviewed infrastructure.
+
+**Olostep.** This opt-in mode uses a separate Linux guest for each reviewed offline command. It provides no host mounts, SDK sockets or network access. Its fixed guest configuration differs from cgroups. See [the offline contract](adapters.md#offline-vm-commands). Do not treat the upstream developer preview as a hostile-code service.
 
 ## Who is trusted with what
 
@@ -35,7 +35,7 @@ node --input-type=module -e "const m = await import('./dist/sandbox/index.js'); 
 ```json
 {
   "filesystem": true,
-  "pid": false,
+  "pid": true,
   "network": true,
   "egress_allowlist": true,
   "cgroup_cpu": true,
@@ -43,7 +43,8 @@ node --input-type=module -e "const m = await import('./dist/sandbox/index.js'); 
   "cgroup_pids": true,
   "detail": {
     "filesystem": "read-only root, private /tmp, writable /work only",
-    "pid": "host process visibility is not isolated: a fresh procfs is unavailable (bwrap: Can't mount proc on /proc: Operation not permitted), so host /proc is bound read-only; signals stay inside a private pid namespace",
+    "pid": "private pid namespace with empty read-only /proc (fresh procfs unavailable)",
+    "procfs": "empty",
     "network": "private network namespace; host TCP port unreachable",
     "egress_allowlist": "egress proxy reachable over a unix socket and denies unlisted hosts",
     "cgroup_cpu": "CPUQuota applied in a systemd user scope",
@@ -54,16 +55,7 @@ node --input-type=module -e "const m = await import('./dist/sandbox/index.js'); 
 }
 ```
 
-`pid` is `false` although a private pid namespace is available. The lower-level `probeSandbox()`
-reports the two parts separately. On the same host it returned the same `capabilities`, followed by:
-
-```json
-  "pidNamespace": true,
-  "freshProc": false
-```
-
-Run the probe on every host you deploy to. A sandbox instance keeps its first result, so create a new
-one after changing the host.
+The Linux probe checks whether a process in the private PID namespace can see or signal the host process. It also checks the filesystem mounted at `/proc`. A host where a fresh mount is denied can satisfy the PID boundary with an empty directory. A missing PID namespace still fails the strict check. The internal diagnostics inspect the host mount table only in fixed probe programs.
 
 ## What trust requires
 
@@ -81,9 +73,7 @@ If a required boundary is missing, `launch` rejects with `IsolationUnavailableEr
 array names it, and the adapter does not start. The launcher also reads the limits back from the
 kernel before it lets the adapter run, and refuses if they were not applied.
 
-**An `untrusted` adapter is refused on the reference host by default**, because `pid` is `false`.
-Running one requires `createSandbox({ allowDegradedIsolation: true })`. That option waives `pid` and
-nothing else. Set it only if you accept [what `/proc` exposes](#host-processes-are-visible).
+There is no need to waive a boundary on hosts where the empty procfs mode passes the probe. Keep `BP_ALLOW_DEGRADED_ISOLATION` off. On a host without PID isolation this legacy override explicitly accepts weaker protection.
 
 Boundaries that are not required are applied when the host has them and **skipped without an error
 when it does not**:
@@ -108,29 +98,9 @@ when it does not**:
 
 ## What is not isolated
 
-### Host processes are visible
+### Process visibility
 
-The host's `/proc` is bound read-only into the sandbox. We checked from inside one, against the
-launching process and against another adapter running at the same time:
-
-| Attempt | Result |
-| --- | --- |
-| List host processes | allowed |
-| Read another process's command line | **allowed** |
-| Read another process's environment | denied (`EACCES`) |
-| Follow its root, working directory or open files | denied (`EACCES`) |
-| Signal a host process | denied (`ESRCH`) |
-
-**Every running sandbox's job id and tenant are readable by every other sandbox.** The launcher
-passes them to bubblewrap as arguments, so they appear in its command line. The job payload does not:
-it travels over stdin. Two rules follow:
-
-- Never put a secret in a command line on this host. That includes a manifest's `command`, a tenant
-  name, and any unrelated service.
-- Treat job ids as public. They must not serve as a password or access token.
-
-Known job ids matter because effect keys are predictable and globally unique; see
-[Effects](#effects).
+The launcher never mounts host procfs into a job. On platforms without a private PID namespace the legacy degraded mode can still expose host process IDs to system calls. Never rely on process IDs as authorization. Keep secrets out of arguments, even with PID isolation.
 
 ### The kernel is shared
 
@@ -259,7 +229,7 @@ that the effect happened, and later attempts rely on it, so check with the desti
 
 1. Run the probe on each host and keep the result.
 2. Mark an adapter `trusted` only if you would run its code without a sandbox.
-3. Set `allowDegradedIsolation` only after reading [what `/proc` exposes](#host-processes-are-visible).
+3. Leave degraded isolation off and check [process visibility](#process-visibility).
 4. Set `memory_bytes`, `pids`, `cpu_ms` and `timeout_ms` for every untrusted adapter.
 5. Keep `egress` as short as possible, and record requests with `onEgressRequest`.
 6. Keep each adapter's `destinations` list to what it needs. The worker refuses any other destination

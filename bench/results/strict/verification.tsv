@@ -1,0 +1,17 @@
+cell	claims	verified_receiver_digests	verified_completed_digests	worker_exit	takeover_owners	stale_worker
+bp-clean-dedupe	60	60	60	0	-	-
+bp-after_claim-dedupe	61	60	60	137	-	-
+bp-mid_work-dedupe	61	60	60	137	-	-
+bp-after_effect_before_ack-dedupe	61	60	60	137	-	-
+bp-after_output_before_ack-dedupe	61	60	60	137	-	-
+bp-lostack-dedupe	60	60	52	0	-	-
+bp-clean-no-dedupe	60	60	60	0	-	-
+bp-after_claim-no-dedupe	61	60	60	137	-	-
+bp-mid_work-no-dedupe	61	60	60	137	-	-
+bp-after_effect_before_ack-no-dedupe	61	60	60	137	-	-
+bp-after_output_before_ack-no-dedupe	61	60	60	137	-	-
+bp-lostack-no-dedupe	60	60	52	0	-	-
+bp-takeover-after-no-dedupe	61	60	60	-	bp-307080/1,bp-307139/2	fenced_out
+bp-takeover-after-dedupe	61	60	60	-	bp-307262/1,bp-307321/2	fenced_out
+bp-takeover-before-no-dedupe	61	60	59	-	bp-307444/1,bp-307519/2	fenced_out
+bp-takeover-before-dedupe	61	60	60	-	bp-307658/1,bp-307718/2	fenced_out

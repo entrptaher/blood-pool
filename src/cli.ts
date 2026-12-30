@@ -9,6 +9,7 @@ import { buildDrivers, ConfigError, loadManifests, readRuntimeEnv } from './api/
 import { createEffectStore, createJobStore } from './core/store.js';
 import { migrate } from './db/migrate.js';
 import { closePool, createPool } from './db/pool.js';
+import { createOlostepSandbox } from './sandbox/olostep.js';
 import { createSandbox } from './sandbox/index.js';
 
 class UsageError extends Error {}
@@ -295,6 +296,7 @@ async function worker(args: string[]): Promise<void> {
   const runtime = createRuntime({
     pool,
     adaptersDir: cfg.adaptersDir,
+    olostepBinary: process.env.BP_OLOSTEP_BIN,
     workRoot: cfg.workRoot,
     drivers,
     concurrency: cfg.concurrency,
@@ -319,8 +321,10 @@ async function api(args: string[]): Promise<void> {
   const pool = createPool();
   const store = createJobStore(pool);
   const effectStore = createEffectStore(pool);
-  const sandbox = createSandbox({ allowDegradedIsolation: cfg.allowDegradedIsolation });
-  const server = createApiServer({ store, effects: effectStore, sandbox, port: cfg.apiPort });
+  const sandbox = process.env.BP_OLOSTEP_BIN === undefined
+    ? createSandbox({ allowDegradedIsolation: cfg.allowDegradedIsolation })
+    : createOlostepSandbox(process.env.BP_OLOSTEP_BIN);
+  const server = createApiServer({ store, effects: effectStore, sandbox, port: cfg.apiPort, host: process.env.BP_API_HOST || '127.0.0.1' });
   await server.start();
   out(`bp api listening on port ${server.port}`);
   await untilSignal();

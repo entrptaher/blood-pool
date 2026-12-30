@@ -1,0 +1,271 @@
+{
+  "baselineCount": 1,
+  "freshMs": [
+    207.0224,
+    192.4106,
+    199.5271,
+    191.9563,
+    190.2718,
+    190.9684,
+    190.7954,
+    191.9194,
+    192.7993,
+    187.5223,
+    205.6033,
+    207.8785,
+    207.7114,
+    204.3682,
+    208.8766,
+    204.9643,
+    206.9686,
+    204.692,
+    207.908,
+    196.0595,
+    195.2225,
+    189.3061,
+    199.9573,
+    192.6505,
+    188.6843,
+    192.0202,
+    191.9662,
+    191.6625,
+    189.2904,
+    190.6242
+  ],
+  "warmMs": [
+    8.4313,
+    7.6104,
+    6.4833,
+    7.2172,
+    6.6309,
+    7.3982,
+    6.2865,
+    6.0978,
+    6.0723,
+    6.959,
+    7.5925,
+    7.4893,
+    6.8345,
+    7.0299,
+    6.8906,
+    6.6617,
+    6.8663,
+    6.8717,
+    6.1985,
+    7.1128,
+    7.5311,
+    5.8183,
+    5.9539,
+    5.6038,
+    5.7167,
+    6.3147,
+    5.6991,
+    5.3598,
+    5.4894,
+    5.4614
+  ],
+  "createMs": [
+    196.9038329552859,
+    208.60037487000227,
+    193.03712504915893
+  ],
+  "destroyMs": [
+    6.772208027541637,
+    6.764249876141548,
+    5.150333046913147
+  ],
+  "freshBadExit": 23,
+  "warmBadExit": 23,
+  "validated": "512 257047 1007 131\n",
+  "lifecycle": [
+    {
+      "case": "memory",
+      "clientExit": 0,
+      "peakKiB": 164496,
+      "processes": [
+        [
+          9776,
+          "blood-sandbox"
+        ],
+        [
+          147472,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 30.077,
+      "inspect": 1
+    },
+    {
+      "case": "cancel",
+      "clientExit": -15,
+      "peakKiB": 163856,
+      "processes": [
+        [
+          9824,
+          "blood-sandbox"
+        ],
+        [
+          146784,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 29.855,
+      "inspect": 1
+    },
+    {
+      "case": "death",
+      "clientExit": -9,
+      "peakKiB": 164816,
+      "processes": [
+        [
+          9760,
+          "blood-sandbox"
+        ],
+        [
+          147808,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 19.637,
+      "inspect": 1
+    },
+    {
+      "case": "memory",
+      "clientExit": 0,
+      "peakKiB": 164544,
+      "processes": [
+        [
+          9808,
+          "blood-sandbox"
+        ],
+        [
+          147472,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7264,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 28.691,
+      "inspect": 1
+    },
+    {
+      "case": "cancel",
+      "clientExit": -15,
+      "peakKiB": 164528,
+      "processes": [
+        [
+          9792,
+          "blood-sandbox"
+        ],
+        [
+          147488,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 27.451,
+      "inspect": 1
+    },
+    {
+      "case": "death",
+      "clientExit": -9,
+      "peakKiB": 163872,
+      "processes": [
+        [
+          9792,
+          "blood-sandbox"
+        ],
+        [
+          146816,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7264,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 23.948,
+      "inspect": 1
+    },
+    {
+      "case": "memory",
+      "clientExit": 0,
+      "peakKiB": 164320,
+      "processes": [
+        [
+          9856,
+          "blood-sandbox"
+        ],
+        [
+          147200,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7264,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 29.039,
+      "inspect": 1
+    },
+    {
+      "case": "cancel",
+      "clientExit": -15,
+      "peakKiB": 164816,
+      "processes": [
+        [
+          9792,
+          "blood-sandbox"
+        ],
+        [
+          147776,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 27.823,
+      "inspect": 1
+    },
+    {
+      "case": "death",
+      "clientExit": -9,
+      "peakKiB": 165024,
+      "processes": [
+        [
+          9824,
+          "blood-sandbox"
+        ],
+        [
+          147952,
+          "com.apple.Virtualization.VirtualMachine"
+        ],
+        [
+          7248,
+          "blood-sandbox"
+        ]
+      ],
+      "goneMs": 21.239,
+      "inspect": 1
+    }
+  ]
+}

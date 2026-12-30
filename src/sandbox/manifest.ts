@@ -32,6 +32,9 @@ export function manifestProblems(input: unknown): string[] {
   const p: string[] = [];
   const b = RESOURCE_BOUNDS;
 
+  if (input.runtime !== undefined && input.runtime !== 'olostep' && input.runtime !== 'bubblewrap') {
+    p.push("runtime must be 'bubblewrap' or 'olostep'");
+  }
   if (!nonEmpty(input.name)) p.push('name must be a non-empty string');
   if (!nonEmpty(input.version)) p.push('version must be a non-empty string');
   if (input.trust !== 'trusted' && input.trust !== 'untrusted') {

@@ -16,7 +16,7 @@ export function createSandbox(opts: SandboxOptions = {}): BwrapSandbox {
   if (opts.capabilities) {
     const capabilities = structuredClone(opts.capabilities);
     const pidNamespace = capabilities.pid || capabilities.detail?.pid_namespace === 'available';
-    report = Promise.resolve({ capabilities, pidNamespace, freshProc: capabilities.pid });
+    report = Promise.resolve({ capabilities, pidNamespace, freshProc: capabilities.pid && capabilities.detail?.procfs !== 'empty' });
   }
   const measure = () => {
     report ??= probeSandbox(opts).catch((err) => {

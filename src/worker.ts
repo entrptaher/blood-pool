@@ -18,6 +18,8 @@ import {
   IsolationUnavailableError, resolveCommand, SANDBOX_WORK_DIR, validateManifest, type EgressEvent,
 } from './sandbox/index.js';
 
+import { validateOffline } from './sandbox/olostep.js';
+
 type WorkerOptions = RuntimeOptions & Omit<Runtime, 'start' | 'stop'> & {
   admission: CandidateAdmission;
   egress: WeakMap<AdapterInvocation, (event: EgressEvent) => Promise<void>>;
@@ -25,7 +27,7 @@ type WorkerOptions = RuntimeOptions & Omit<Runtime, 'start' | 'stop'> & {
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 
-async function loadManifests({ adaptersDir, effects }: WorkerOptions) {
+async function loadManifests({ adaptersDir, effects, olostepBinary }: WorkerOptions) {
   const drivers = effects.drivers();
   const manifests = new Map<string, AdapterManifest>();
   for (const entry of await readdir(adaptersDir, { withFileTypes: true })) {
@@ -35,7 +37,10 @@ async function loadManifests({ adaptersDir, effects }: WorkerOptions) {
     // validateManifest requires an absolute executable, including for the bundled "node" commands.
     const argv = raw?.command;
     const resolvable = Array.isArray(argv) && argv.every(arg => typeof arg === 'string') && argv[0]?.trim();
-    const manifest = validateManifest(resolvable ? resolveCommand(raw, packageRoot) : raw);
+    const backend = olostepBinary === undefined ? 'bubblewrap' : 'olostep';
+    if ((raw?.runtime ?? 'bubblewrap') !== backend) throw new Error(`wrong worker backend for ${file}`);
+    const manifest = backend === 'olostep' ? validateOffline(raw)
+      : validateManifest(resolvable ? resolveCommand(raw, packageRoot) : raw);
     if (manifests.has(manifest.name)) throw new Error(`duplicate adapter: ${manifest.name}`);
     for (const id of Object.keys(manifest.destinations)) {
       if (!drivers.has(id)) throw new Error(`${file}: unconfigured destination: ${id}`);
@@ -65,7 +70,7 @@ async function admit(
   }
   return admission.decide({
     tenant, destinations, limits, running, capacity, capabilities,
-    trust: manifest.trust, resources: manifest.resources,
+    runtime: manifest.runtime, trust: manifest.trust, resources: manifest.resources,
   });
 }
 
@@ -258,9 +263,7 @@ async function runAttempt(
       if (!Object.hasOwn(manifest.destinations, req.destination)) {
         throw new StoreError('bad_request', 'destination is not declared by this adapter');
       }
-      // Effect keys are unique across all jobs, and a sandbox can read the ids of other running
-      // jobs from the process table. Without this an adapter could claim another job's key first
-      // and fail that job's real effect, so keys are scoped to the job that owns them.
+      // Effect keys are globally unique. Only the job that owns the prefix may claim a key.
       if (!req.effect_key.startsWith(`${job_id}:`)) {
         throw new StoreError('bad_request', 'effect_key must start with this job id');
       }
@@ -293,14 +296,20 @@ async function runAttempt(
   try {
     if (!signal.aborted) {
       const steps = await completedSteps();
-      const workDir = await mkdtemp(join(opts.workRoot, 'attempt-'));
+      const offline = manifest.runtime === 'olostep';
+      if (offline && steps.length) {
+        // The previous worker committed the only output but lost the terminal write.
+        return (await store.complete(claim, steps[0]!.output)).ok;
+      }
+      const workDir = offline ? '' : await mkdtemp(join(opts.workRoot, 'attempt-'));
       const controlSocket = join(workDir, 'control.sock');
       const invocation: AdapterInvocation = {
         job_id, tenant, adapter, payload, attempt, generation, resume_step,
         steps: steps.map(({ ordinal, name, output }) => ({ ordinal, name, output })),
         work_dir: SANDBOX_WORK_DIR, control_socket: '/run/bp/control.sock',
       };
-      server = await opts.control(api, controlSocket);
+      if (offline) await api.stepStart({ ordinal: 0, name: 'offline' });
+      else server = await opts.control(api, controlSocket);
       opts.egress.set(invocation, detail => event('egress', detail));
       if (manifest.trust === 'untrusted' && !caps.pid && opts.allowDegradedIsolation === true) {
         const detail = { adapter, generation, missing: ['pid'], reason: caps.detail.pid };
@@ -314,6 +323,10 @@ async function runAttempt(
         if (!owned) handle.kill('SIGKILL');
         else if (signal.aborted) stopAdapter();
         exit = await handle.wait();
+        if (offline && owned && !signal.aborted && !exitFailure(exit)) {
+          if (exit.output === undefined) throw new Error('missing offline result');
+          await api.stepComplete({ ordinal: 0, output: exit.output });
+        }
       }
     }
   } catch (error) {
@@ -330,7 +343,7 @@ async function runAttempt(
     await renewing;
   }
 
-  if (!owned || (exit?.code === 9 && !exit.timedOut && !exit.oom)) return false;
+  if (!owned || (manifest.runtime !== 'olostep' && exit?.code === 9 && !exit.timedOut && !exit.oom)) return false;
   if (signal.aborted) {
     await store.release(claim, 'worker shutdown');
     return false;
@@ -339,7 +352,7 @@ async function runAttempt(
     await decline(claim, { reason: launchError.reason, detail: launchError.message });
     return false;
   }
-  const failure = exit ? exitFailure(exit) : `adapter launch failed: ${String(launchError)}`;
+  const failure = exit && !launchError ? exitFailure(exit) : `adapter launch failed: ${String(launchError)}`;
   if (failure) {
     await store.fail(claim, failure, { retry: attempt < job.max_attempts });
     return false;

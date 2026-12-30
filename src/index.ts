@@ -5,13 +5,15 @@ import { createAdmission } from './core/admission.js';
 import { createEffectStore, createJobStore } from './core/store.js';
 import type { Pool } from './db/pool.js';
 import { createEffectEngine } from './effects/index.js';
-import type { EffectEngine, EffectStore, JobStore } from './ports.js';
-import { createSandbox, type BwrapSandbox, type EgressEvent } from './sandbox/index.js';
+import type { EffectEngine, EffectStore, JobStore, Sandbox } from './ports.js';
+import { createOlostepSandbox } from './sandbox/olostep.js';
+import { createSandbox, type EgressEvent } from './sandbox/index.js';
 import { createWorker } from './worker.js';
 
 export interface RuntimeOptions {
   pool: Pool;
   adaptersDir: string;
+  olostepBinary?: string;
   workRoot: string;
   drivers?: Map<string, DestinationDriver>;
   concurrency?: number;
@@ -23,7 +25,7 @@ export interface Runtime {
   store: JobStore;
   effectStore: EffectStore;
   effects: EffectEngine;
-  sandbox: BwrapSandbox;
+  sandbox: Sandbox;
   /** Each attempt needs a separate server bound to its own claim. */
   control: typeof startControlServer;
   /** Resolves after validation and probing, with the worker running in the background. */
@@ -43,7 +45,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
   // same job in this process must write through their own fence.
   const egress = new WeakMap<AdapterInvocation, (event: EgressEvent) => Promise<void>>();
   const adaptersDir = resolve(opts.adaptersDir);
-  const sandbox = createSandbox({
+  const sandbox = opts.olostepBinary !== undefined ? createOlostepSandbox(opts.olostepBinary) : createSandbox({
     allowDegradedIsolation,
     readOnlyBinds: [adaptersDir],
     onEgressRequest: (event, invocation) => egress.get(invocation)?.(event),

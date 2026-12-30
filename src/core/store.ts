@@ -73,6 +73,11 @@ export function createJobStore(pool: Pool): JobStore {
            from owner
           where j.job_id = owner.job_id
          returning j.*
+       ), uncertain as (
+         update bp_effects e set state = 'unknown', resend_authorized = false,
+                last_error = 'attempt ended before dispatch outcome was recorded', updated_at = now()
+           from ended j where j.state = 'held' and $4::text = 'failed'
+             and e.job_id = j.job_id and e.state = 'intent'
        ), attempt as (
          update bp_attempts a
             set ended_at = now(), outcome = $4, detail = coalesce(a.detail, '{}') || $5::jsonb
@@ -480,6 +485,16 @@ export function createEffectStore(pool: Pool): EffectStore {
       // Read in a new statement: the first one cannot see a row a concurrent call just committed.
       const effect = await getEffect(req.effect_key);
       if (!effect) throw new Error(`effect ${req.effect_key} was deleted while it was being declared`);
+      // Spend the grant durably before looking up or sending. A crash here may
+      // require another decision, but can never give a replacement the same grant.
+      if (effect.state === 'intent' && effect.job_id === claim.job.job_id && effect.destination === req.destination) {
+        const consumed = await query(pool, `with ${OWNER}
+          update bp_effects e set resend_authorized = false
+          from owner where e.job_id = owner.job_id and e.effect_key = $4
+            and e.state = 'intent' and e.resend_authorized returning e.effect_key`,
+          [...fence(claim), req.effect_key]);
+        if (consumed.rows.length) return { ok: true, value: { effect, created: false, resendAuthorized: true } };
+      }
       return { ok: true, value: { effect, created: false } };
     },
 
@@ -591,7 +606,7 @@ export function createEffectStore(pool: Pool): EffectStore {
 
         const { rows: [effect] } = await tx.query<EffectRow>(
           `update bp_effects e
-              set state = $2::text,
+              set state = $2::text, resend_authorized = ($2::text = 'intent'),
                   receipt = coalesce($3::jsonb, e.receipt),
                   confirmed_at = coalesce(e.confirmed_at, case when $2::text = 'confirmed' then now() end),
                   updated_at = now()
