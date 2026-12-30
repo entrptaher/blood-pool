@@ -1,0 +1,7 @@
+{"event": "candidate", "ms": 1798655708641, "tick": 3, "traceLines": 1}
+{"event": "released", "ms": 1798655709632, "tick": 3, "freezeLine": 2, "traceLines": 3}
+{"event": "candidate", "ms": 1798655709633, "tick": 4, "traceLines": 3}
+{"event": "released", "ms": 1798655710625, "tick": 4, "freezeLine": 4, "traceLines": 5}
+{"event": "candidate", "ms": 1798655710627, "tick": 5, "traceLines": 5}
+{"event": "released", "ms": 1798655711638, "tick": 5, "freezeLine": 6, "traceLines": 7}
+{"event": "fenced", "ms": 1798655711685, "sourcePid": 502145, "signal": "SIGKILL", "sourceGone": true}

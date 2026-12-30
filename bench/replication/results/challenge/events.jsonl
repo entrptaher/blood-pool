@@ -1,0 +1,14 @@
+{"event": "injected", "ms": 1798655566063, "value": "0ae4b0a325427c87b00acb31eaf55658"}
+{"event": "applied", "ms": 1798655566227, "value": "0ae4b0a325427c87b00acb31eaf55658", "traceLines": 5}
+{"event": "released", "ms": 1798655572709, "value": "0ae4b0a325427c87b00acb31eaf55658", "freezeLine": 6, "traceLines": 7}
+{"event": "injected", "ms": 1798655572709, "value": "8507d32f5e4d3fd6fd858624ce821f6e"}
+{"event": "applied", "ms": 1798655572915, "value": "8507d32f5e4d3fd6fd858624ce821f6e", "traceLines": 7}
+{"event": "released", "ms": 1798655578298, "value": "8507d32f5e4d3fd6fd858624ce821f6e", "freezeLine": 8, "traceLines": 9}
+{"event": "injected", "ms": 1798655578299, "value": "6458b0538dce6c50b89e1d234014f28c"}
+{"event": "applied", "ms": 1798655578549, "value": "6458b0538dce6c50b89e1d234014f28c", "traceLines": 9}
+{"event": "released", "ms": 1798655584885, "value": "6458b0538dce6c50b89e1d234014f28c", "freezeLine": 10, "traceLines": 11}
+{"event": "injected", "ms": 1798655584887, "value": "17ae9e37efcb599a5d25f6e67cdf62b4"}
+{"event": "applied", "ms": 1798655585032, "value": "17ae9e37efcb599a5d25f6e67cdf62b4", "traceLines": 11}
+{"event": "fenced", "ms": 1798655585106, "sourcePid": 501478, "signal": "SIGKILL", "sourceGone": true}
+{"event": "promoted", "ms": 1798655589631, "status": {"status": "running", "running": true}, "colo": {"last-mode": "secondary", "mode": "none", "reason": "request"}}
+{"event": "observed", "ms": 1798655591452}

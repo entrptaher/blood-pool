@@ -1,0 +1,5 @@
+{"event": "candidate", "ms": 1798655686144, "tick": 3, "traceLines": 1}
+{"event": "released", "ms": 1798655687127, "tick": 3, "freezeLine": 2, "traceLines": 3}
+{"event": "candidate", "ms": 1798655687128, "tick": 4, "traceLines": 3}
+{"event": "backupGone", "ms": 1798655687259, "standbyPid": 502027, "signal": "SIGKILL"}
+{"event": "withheld", "ms": 1798655693266, "tick": 4, "lastReleased": 3, "reason": "No progress. Do not release output or promote."}

@@ -1,0 +1,21 @@
+{
+  "at": {
+    "checkpoint": 1798655283854,
+    "replicated": 1798655306007,
+    "released": 1798655308635,
+    "killed": 1798655308636,
+    "fenced": 1798655311111,
+    "resumed": 1798655315581
+  },
+  "source": "instabox-dev-2",
+  "standby": "instabox-dev-1",
+  "checkpointTick": 6,
+  "sourceSha256": "f5d64c2d6abc9b841ba78f3dc1ee2aabdce4653c9d51f6c3506a5249ed7cfbe0",
+  "standbySha256": "f5d64c2d6abc9b841ba78f3dc1ee2aabdce4653c9d51f6c3506a5249ed7cfbe0",
+  "before": "paused",
+  "migration": "completed",
+  "sourcePid": 500597,
+  "sourceGone": true,
+  "signal": "SIGKILL",
+  "after": "running"
+}

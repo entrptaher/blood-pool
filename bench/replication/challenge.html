@@ -1,0 +1,19 @@
+<!doctype html><input id="draft"><script>
+// Only the primary's extra serial device receives commands from the controller.
+// Retain them in the renderer, then remove each temporary script element.
+const pageId = crypto.randomUUID(), values = [];
+const draft = document.querySelector('#draft');
+function accept(value) {
+  if (values.includes(value)) return;
+  values.push(value);
+  draft.value = values.join(',');
+  console.log('APPLIED ' + pageId + ' ' + value);
+}
+setInterval(() => {
+  const script = document.createElement('script');
+  script.src = 'inbox.js?' + performance.now();
+  script.onload = script.onerror = () => script.remove();
+  document.head.appendChild(script);
+}, 250);
+setInterval(() => console.log('PROOF ' + pageId + ' ' + draft.value + ' ' + values.join(',')), 1000);
+</script>

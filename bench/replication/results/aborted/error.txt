@@ -1,0 +1,6 @@
+  File "./bench/replication/colo.py", line 19, in query
+    return command(name, **args)
+  File "./bench/replication/qmp.py", line 11, in command
+    assert "QMP" in json.loads(stream.readline())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,5 +1,7 @@
 # Two ways to keep a tab alive
 
+For the follow-up experiment with continuous memory replication, see [COLO and output acknowledgements](../replication/README.md).
+
 We tested two different failures on December 30, 2026. The first test moved a Blood Pool job to another worker. The second moved Chromium itself during a planned VM migration. The experiments were independent.
 
 ## Worker failure · Blood Pool

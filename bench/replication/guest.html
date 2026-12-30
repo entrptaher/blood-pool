@@ -1,0 +1,18 @@
+<!doctype html><input id="draft"><script>
+const id = crypto.randomUUID();
+const input = document.querySelector('input');
+input.value = 'draft-' + crypto.randomUUID();
+const historyTokens = [];
+function report() {
+  const prev = historyTokens.at(-1) ?? id;
+  const token = crypto.randomUUID();
+  historyTokens.push(token);
+  const tick = historyTokens.length;
+  console.log(`ACTIVE id=${id} value=${input.value} tick=${tick} prev=${prev} token=${token}`);
+  // The verifier compares these retained values after promotion against the
+  // external witness. There is no guest network or persistent disk.
+  console.log('HISTORY ' + tick + ' ' + historyTokens.join(','));
+}
+report();
+setInterval(report, 1000);
+</script>

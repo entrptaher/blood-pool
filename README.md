@@ -80,7 +80,9 @@ Run `npm run demo:handoff` on a Linux sandbox host with Chromium. [The demo](exa
 
 **If the browser host itself dies**, opt into [checkpoint failover](docs/node.md#browser-host-failover). Run `npm run demo:failover` to see a fresh Chromium instance recover a saved form draft. Only the data your handler saved survives.
 
-[Deploy the browser host](docs/node.md#live-chromium-handoff) · [Two-server test and VM migration experiment](bench/handoff/README.md)
+[Deploy the browser host](docs/node.md#live-chromium-handoff) · [Two-server tests](bench/handoff/README.md) · [Experimental VM replication](bench/replication/README.md)
+
+In two offline Chromium tests, a standby retained **6 of 6 acknowledged inputs**. Both later unacknowledged inputs rolled back. This VM experiment runs separately from the SDK. Verify the saved evidence with `npm run verify:replication`.
 
 ## How recovery works
 

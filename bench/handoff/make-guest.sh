@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a throwaway, offline guest on a Debian x86-64 test host.
-# Usage: bash make-guest.sh /path/to/vmlinuz /path/to/static-busybox
+# Usage: bash make-guest.sh /path/to/vmlinuz /path/to/static-busybox [offline-fixture.html]
 set -euo pipefail
 : "${1:?kernel file required}" "${2:?static busybox required}"
 [[ ! -e guest && ! -e initrd && ! -e kernel ]] || { echo "Use an empty directory" >&2; exit 1; }
@@ -25,6 +25,7 @@ report();
 setInterval(report,1000);
 </script>
 EOF
+if [[ -n "${3:-}" ]]; then cp "$3" guest/proof.html; fi
 cat >guest/init <<'EOF'
 #!/bin/sh
 /bin/busybox --install -s /bin
@@ -37,6 +38,17 @@ mkdir -p /dev/shm
 mount -t tmpfs tmpfs /dev/shm
 chmod 1777 /tmp /dev/shm
 chown 1000:1000 /home
+if [ -c /dev/ttyS1 ]; then
+  # Optional replication lab input. Accept only a 128-bit hex value.
+  touch /inbox.js
+  stty -F /dev/ttyS1 raw -echo
+  (while IFS= read -r value; do
+    case "$value" in *[!0-9a-f]*) continue;; esac
+    [ "${#value}" = 32 ] || continue
+    printf "accept('%s');" "$value" > /inbox.tmp
+    mv /inbox.tmp /inbox.js
+  done < /dev/ttyS1) &
+fi
 echo 'Guest booted'
 su browser -c 'exec /usr/lib/chromium/chromium --no-first-run --no-default-browser-check --disable-background-networking --disable-gpu --disable-software-rasterizer --disable-dev-shm-usage --headless --enable-logging=stderr --user-data-dir=/home/profile file:///proof.html'
 echo 'Browser stopped'

@@ -1,0 +1,9 @@
+{"event": "candidate", "ms": 1798655364916, "tick": 21, "traceLines": 7}
+{"event": "released", "ms": 1798655369503, "tick": 21, "freezeLine": 8, "traceLines": 9}
+{"event": "candidate", "ms": 1798655369504, "tick": 23, "traceLines": 9}
+{"event": "released", "ms": 1798655375903, "tick": 23, "freezeLine": 10, "traceLines": 11}
+{"event": "candidate", "ms": 1798655375904, "tick": 26, "traceLines": 11}
+{"event": "released", "ms": 1798655382681, "tick": 26, "freezeLine": 12, "traceLines": 13}
+{"event": "fenced", "ms": 1798655382783, "sourcePid": 500829, "signal": "SIGKILL", "sourceGone": true}
+{"event": "promoted", "ms": 1798655387268, "status": {"status": "running", "running": true}, "colo": {"last-mode": "secondary", "mode": "none", "reason": "request"}}
+{"event": "observed", "ms": 1798655388181, "firstHistory": 35}

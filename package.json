@@ -24,6 +24,7 @@
     "migrate": "node dist/db/migrate.js",
     "worker": "node dist/cli.js worker",
     "api": "node dist/cli.js api",
+    "verify:replication": "node --test bench/replication/verify.test.mjs bench/replication/verify-colo.test.mjs",
     "bench": "bash bench/run.sh",
     "prepack": "npm run build"
   },
