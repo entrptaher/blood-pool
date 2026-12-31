@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 import signal
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -61,6 +63,17 @@ class Controller(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.run_controller()
         self.assertEqual(len(self.calls), 2)
+
+    def test_manual_commands_cannot_promote_supervised_pair(self):
+        with tempfile.TemporaryDirectory() as root:
+            secondary = Path(root, 'secondary')
+            secondary.mkdir()
+            (secondary/'supervised.json').write_text('{}')
+            for entry in ('challenge.py', 'colo.py'):
+                result = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name(entry)), 'promote'],
+                                        cwd=root, input='{}', text=True, capture_output=True, timeout=5)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('under independent supervision', result.stderr)
 
     def test_durable_exclusive_promotion_record(self):
         with tempfile.TemporaryDirectory() as temp:

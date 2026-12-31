@@ -1,0 +1,15 @@
+{"event": "established", "ms": 1798700066834}
+{"event": "confirmed", "ms": 1798700114719, "observed": 5, "freeze": 6, "lines": 7, "frames": 1}
+{"event": "confirmed", "ms": 1798700119902, "observed": 7, "freeze": 8, "lines": 9, "frames": 6}
+{"event": "confirmed", "ms": 1798700124513, "observed": 9, "freeze": 10, "lines": 11, "frames": 2}
+{"event": "confirmed", "ms": 1798700129474, "observed": 11, "freeze": 12, "lines": 13, "frames": 2}
+{"event": "confirmed", "ms": 1798700134372, "observed": 13, "freeze": 14, "lines": 15, "frames": 2}
+{"event": "confirmed", "ms": 1798700138911, "observed": 15, "freeze": 16, "lines": 17, "frames": 14}
+{"event": "confirmed", "ms": 1798700143375, "observed": 17, "freeze": 18, "lines": 19, "frames": 3}
+{"event": "confirmed", "ms": 1798700147908, "observed": 19, "freeze": 20, "lines": 21, "frames": 3}
+{"event": "confirmed", "ms": 1798700152915, "observed": 21, "freeze": 22, "lines": 23, "frames": 8}
+{"event": "confirmed", "ms": 1798700158457, "observed": 23, "freeze": 24, "lines": 25, "frames": 2}
+{"event": "withheld", "ms": 1798700158477, "payloadBytes": 277, "nonce": "3af8aca4-f8e0-4a7e-afcb-fb0ccbdae85c"}
+{"event": "fenced", "ms": 1798700158508, "signal": "SIGKILL"}
+{"event": "promoted", "ms": 1798700163685}
+{"event": "verified", "ms": 1798700168686}

@@ -4,6 +4,7 @@
  * `bigint` columns (`lease_generation`) arrive as strings unless a parser is installed; callers
  * parse them explicitly so a generation above 2^53 is never silently rounded.
  */
+import { EventEmitter } from 'node:events';
 import pg from 'pg';
 
 export type QueryResult<T> = { rows: T[]; rowCount: number };
@@ -24,28 +25,45 @@ export interface Pool extends Session {
 
 export function createPool(connectionString: string | undefined = process.env.DATABASE_URL): pg.Pool {
   if (!connectionString) throw new Error('DATABASE_URL is not set');
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString,
     max: Number(process.env.BP_POOL_MAX ?? 10),
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
     application_name: process.env.BP_NAME ?? 'blood-pool',
   });
+  // pg-pool removes the idle client before notifying us. An unhandled
+  // EventEmitter error would otherwise terminate every worker in this process.
+  pool.on('error', () => console.warn('Blood Pool dropped an idle PostgreSQL connection'));
+  return pool;
 }
 
 /** Runs `fn` in a transaction. The client is released even when `fn` throws. */
 export async function withTransaction<T>(pool: Pool, fn: (tx: Db) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  // pg detaches its pool error listener while a client is checked out.
+  // A lost socket both rejects the active query and emits a client error.
+  const events = client instanceof EventEmitter ? client : undefined;
+  let disconnected: Error | undefined;
+  const onError = (error: Error) => { disconnected ??= error; };
+  events?.on('error', onError);
   try {
     await client.query('begin');
+    if (disconnected) throw disconnected;
     const result = await fn(client as unknown as Db);
+    if (disconnected) throw disconnected;
     await client.query('commit');
+    if (disconnected) throw disconnected;
     return result;
   } catch (error) {
-    await client.query('rollback').catch(() => undefined);
+    if (!disconnected) {
+      try { await client.query('rollback'); }
+      catch { disconnected = new Error('Rollback failed'); }
+    }
     throw error;
   } finally {
-    client.release();
+    events?.off('error', onError);
+    client.release(disconnected);
   }
 }
 

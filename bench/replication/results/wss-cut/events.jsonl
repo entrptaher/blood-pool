@@ -1,0 +1,8 @@
+{"event": "established", "ms": 1798699779992}
+{"event": "confirmed", "ms": 1798699785185, "observed": 5, "freeze": 6, "lines": 7}
+{"event": "confirmed", "ms": 1798699785255, "observed": 7, "freeze": 8, "lines": 9}
+{"event": "confirmed", "ms": 1798699785342, "observed": 9, "freeze": 10, "lines": 11}
+{"event": "withheld", "ms": 1798699785384, "payloadBytes": 273}
+{"event": "fenced", "ms": 1798699785417, "signal": "SIGKILL"}
+{"event": "promoted", "ms": 1798699788511}
+{"event": "verified", "ms": 1798699788584}

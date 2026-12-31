@@ -1,8 +1,8 @@
 # Can we lose the primary VM without losing acknowledged browser state?
 
-**Yes for the offline outputs tested here.** We killed the primary QEMU process on dev-2 and promoted a replica on dev-1. Chromium retained the acknowledged inputs in both the JavaScript heap and an unsaved form. It lost the input that had not passed the release gate.
+**Yes for the tested outputs.** [A secure WebSocket also survived browser VM loss across two sandboxes](online/). We killed the primary QEMU process on dev-2 and promoted a replica on dev-1. Chromium retained the acknowledged inputs in both the JavaScript heap and an unsaved form. It lost the input that had not passed the release gate.
 
-This is a VM experiment, separate from the [SDK's application checkpoint failover](../../docs/node.md#browser-host-failover). The guests had no network interface, database or writable disk. The controller and both outer Linux hosts remained up. No VM image or customer data is stored in Git.
+This is a VM experiment, separate from the [SDK's application checkpoint failover](../../docs/node.md#browser-host-failover). The original guests had no network interface, database or writable disk. The [networked trials](online/) add an isolated Ethernet link to an independent HTTPS site. The controller and both outer Linux hosts remained up. No VM image or customer data is stored in Git.
 
 ## Checkpoint latency
 
@@ -81,9 +81,9 @@ The [repeat](results/challenge2/events.jsonl) took 6.041, 4.717 and 6.134 second
 
 ## What production would still need
 
-- Route **all** externally visible output through a commit barrier. The toy witness gates only synthetic records. A third-party website can act on a request before the VM checkpoint. A trace line cannot roll that back. Use destination idempotency or reconciliation for writes.
+- Route **all** externally visible output through a commit barrier. The offline witness gates synthetic records. The network trials gate guest output only during the protected portion of a connection. A third-party website can act on a request before the VM checkpoint. A trace line cannot roll that back. Use destination idempotency or reconciliation for writes.
 - Independent failure detection, quorum and fencing must prevent two active copies. If replication fails, stop acknowledging. Require storage replication, network identity continuity, secure state transfer and a procedure for rebuilding redundancy after promotion.
-- Failure tests must cover partitions, failed witnesses, repeated crashes, online sessions and actual service latency. We did not test transparent TCP or WebSocket continuity, malicious guests or a physical power outage. There is no zero-loss guarantee for arbitrary RAM mutations.
+- Failure tests must cover partitions, failed witnesses, repeated crashes, online sessions and actual service latency. The controlled WebSocket tests do not cover arbitrary Internet origins, malicious guests or a physical power outage. There is no zero-loss guarantee for arbitrary RAM mutations.
 
 The [QEMU COLO guide](https://www.qemu.org/docs/master/system/qemu-colo.html) describes network comparison and external heartbeat requirements. [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html) describes delaying externally visible output until a backup has the corresponding state.
 
@@ -157,7 +157,7 @@ SSH requires pinned host keys and noninteractive access. Add `--bx /path/to/inst
 
 The controller binds a random run ID to both boot IDs, service invocations and process identities. It uses a Linux PID file descriptor to terminate a stalled source and requires both process disappearance and an inactive or failed non-restarting service before requesting takeover. The standby consumes the matching proof once. Combine and verify the trial evidence as above.
 
-The management channel and host accounts must remain trusted. This single controller handles a VM process failure while both hosts remain manageable. It cannot power off a partitioned machine or elect a replacement controller. If management fails or a run is interrupted, stop publishing, independently check both hosts and rebuild a fresh pair. Never clear a run marker to retry a promotion.
+The management channel and host accounts must remain trusted. This single controller handles a VM process failure while both hosts remain manageable. The default controller cannot power off a partitioned machine or elect a replacement controller. An [opt-in Redfish power fence](fencing.md) can power off a dedicated physical source over a separate management path. Its tests used an HTTPS emulator. If management fails or a run is interrupted, stop publishing, independently check both hosts and rebuild a fresh pair. Never clear a run marker to retry a promotion.
 
 ### Single checkpoint control
 

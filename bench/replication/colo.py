@@ -146,6 +146,8 @@ def promote(evidence, record):
     record('observed', firstHistory=int(histories()[0].split()[1]))
 
 if __name__=='__main__':
+    if any(Path(role, 'supervised.json').exists() for role in ('primary', 'secondary')):
+        raise RuntimeError('This pair is under independent supervision')
     if sys.argv[1]=='start':
         start()
     elif sys.argv[1]=='trial':

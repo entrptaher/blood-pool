@@ -252,6 +252,16 @@ await worker.ready();
 
 A browser disconnect normally fails the pending Playwright call. Let that failure propagate so the worker can retry. Local code that never contacts the browser again may continue. This is job recovery, not a transparent retry of individual browser methods. No cookies, credentials, JavaScript heap or form fields are automatically copied. Save only the minimum JSON required. Treat step outputs as database records visible to operators. Reauthenticate through trusted application mechanisms.
 
+### Deploying across failure domains
+
+**Drain older browser hosts before enabling replacement.** All checkpoint hosts must enforce the same two-second limit on forwarding authority. Point them at the PostgreSQL writer. Stale read replicas cannot safely authorize a controller. Keep the complete authorization round trip, including pool wait, below two seconds. Monitor pool saturation, authentication failures and unexpected disconnects. If you supply your own pool, install an idle connection error handler.
+
+A checkpoint host checks ownership repeatedly and closes both directions of the browser connection when its last grant expires. Delayed replies cannot revive it. Before exposing a replacement, another host waits two seconds from observing the new owner, overlapping Chromium startup. The job lease itself is unchanged. Allow for this delay in the attachment budget. Binding transactions set a local PostgreSQL idle timeout of at most two seconds so a lost response after acquiring the job lock cannot leave that transaction idle indefinitely.
+
+The [partition tests](../src/node/__tests__/partition.test.ts) block PostgreSQL replies while the TCP connection stays open, release the job before its 60-second lease expires, then deliver stale replies. The original controller disconnects before the replacement grant. On rejoin the worker resumes the replacement. A second test interrupts a row-lock grant and checks that PostgreSQL releases the lock.
+
+The [worker-crash test](../src/node/__tests__/continuity.test.ts) keeps the browser service alive. The site sees one login, one page load and one WebSocket upgrade. Two of its four challenges arrive between worker processes. Killing the browser service itself still requires application recovery. The [VM network trials](../bench/replication/online/) run independently of the SDK.
+
 **Partitions and writes** · An unreachable host may still be running. Losing a lease prevents it from committing Blood Pool results, but cannot undo a submitted form or prevent a detached page from issuing requests. Use this mode only for safe replays. For irreversible actions use destination-side idempotency, the [receipt protocol](adapters.md#when-the-runtime-resends), or operator reconciliation. Keep this feature off when these guarantees are unavailable.
 
 ### Recover a browser write

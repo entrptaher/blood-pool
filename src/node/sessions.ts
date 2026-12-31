@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { chmod, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { connect, createServer, type Socket } from 'node:net';
 import { Transform } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { BrowserContext } from 'playwright-core';
@@ -222,16 +223,27 @@ const lease = `
     from bp_jobs where job_id=$1 and adapter=$2 and lease_owner=$3 and lease_generation=$4
       and state='running' and lease_until>clock_timestamp()`;
 
-function remaining(ms: number | undefined, start: number) {
-  const left = (ms ?? 0) - (performance.now() - start);
-  if (!(left > 0)) throw new Error('Expired or foreign lease');
+// Short-lived forwarding authority is separate from the job lease. An early
+// release can transfer that lease before an isolated host hears about it.
+// All checkpoint hosts in a deployment must enforce this same upper bound.
+const forwardingMs = 2000;
+
+const sample = () => ({ tick: performance.now(), wall: Date.now() });
+
+function permission(ms: number | undefined, start: ReturnType<typeof sample>, checkpoint: boolean) {
+  const duration = Math.min(ms ?? 0, checkpoint ? forwardingMs : Infinity);
+  // Charge the complete round trip, including time spent waiting for a pool
+  // connection. A delayed database reply never buys a fresh forwarding window.
+  // Also account for system sleep on platforms where the monotonic clock pauses.
+  const left = () => duration - Math.max(performance.now() - start.tick, Date.now() - start.wall);
+  if (!(left() > 0)) throw new Error('Expired or foreign lease');
   return left;
 }
 
 async function authorize(pool: Pool, queue: string, t: Ticket) {
-  const start = performance.now();
+  const start = sample();
   const r = await pool.query<{ ms: number }>(lease, [t.id, queue, t.owner, t.generation]);
-  return remaining(r.rows[0]?.ms, start);
+  return permission(r.rows[0]?.ms, start, !!t.action);
 }
 
 const latestBinding = `select detail from bp_events
@@ -241,10 +253,16 @@ const latestBinding = `select detail from bp_events
 // transaction repeats the check under a job row lock immediately before grant.
 // Concurrent hosts cannot bind the same generation, even after a lost reply.
 async function bind(pool: Pool, queue: string, t: Ticket, identity: string, existing: boolean) {
-  const start = performance.now();
+  const start = sample();
   return withTransaction(pool, async tx => {
+    // If the connection goes silent after FOR UPDATE, PostgreSQL must release
+    // the job lock without waiting for TCP keepalives. Preserve tighter
+    // operator limits. This setting only applies inside this transaction.
+    await tx.query(`select set_config('idle_in_transaction_session_timeout', $1::text, true)
+      from pg_settings where name='idle_in_transaction_session_timeout'
+        and (setting::bigint=0 or setting::bigint > $1::bigint)`, [String(forwardingMs)]);
     const r = await tx.query<{ ms: number }>(lease + ' for update', [t.id, queue, t.owner, t.generation]);
-    remaining(r.rows[0]?.ms, start);
+    permission(r.rows[0]?.ms, start, !!t.action);
     const prior = (await tx.query<{ detail: Binding }>(latestBinding, [t.id])).rows[0]?.detail;
     const checkpoint = !!t.action;
     const replaced = !!prior && prior.identity !== identity;
@@ -303,15 +321,20 @@ export async function startBrowserHost(options: BrowserHostOptions) {
     client.once('end', cancel);
     client.resume();
     if (!t || typeof t.id !== 'string' || typeof t.owner !== 'string' || !Number.isSafeInteger(t.generation)
-        || stopping || busy.has(t.id)) throw new Error('Invalid or concurrent attachment');
+        || stopping) throw new Error('Invalid attachment');
     if (checkpoint ? t.action !== 'resume' && t.action !== 'recover' : t.action !== undefined) {
       throw new Error('Browser host and worker recovery policies must match');
     }
+    // An abandoned authorization may still be waiting on a partitioned
+    // database. A later attempt can safely try another host: bind() checks
+    // the generation and serializes all grants under the job row lock.
+    if (busy.has(t.id)) throw new Unavailable('Attachment already pending');
     busy.add(t.id);
     let s = sessions.get(t.id);
     try {
       if (s && s.generation >= t.generation) throw new Error('Stale generation');
       await authorize(pool, queue, t);
+      const observed = performance.now();
       if (client.destroyed || stopping) throw new Error('Attachment cancelled');
       if (!s && t.action === 'resume') {
         client.end('missing\n');
@@ -333,11 +356,19 @@ export async function startBrowserHost(options: BrowserHostOptions) {
         sessions.set(t.id, s);
         const created = s;
         s.context.once('close', () => { void retire(t.id, created).catch(console.error); });
+        // Another browser may still have an open CDP pipe even if this job
+        // was voluntarily released. Wait out any cached grant before exposing
+        // a replacement. Overlap this with launch and hold no database locks.
+        if (prior) {
+          const safeAfter = observed + forwardingMs;
+          while (performance.now() < safeAfter) await delay(Math.ceil(safeAfter - performance.now()));
+        }
       }
       if (client.destroyed || stopping) throw new Error('Attachment cancelled');
       const session = s;
       const grant = await bind(pool, queue, t, session.identity, existing);
-      const ms = remaining(grant.ms, grant.start);
+      let left = permission(grant.ms, grant.start, checkpoint);
+      const ms = left();
       if (stopping || client.destroyed || sessions.get(t.id) !== session) throw new Error('Attachment cancelled');
       session.upstream?.destroy();
       session.client?.destroy();
@@ -345,8 +376,7 @@ export async function startBrowserHost(options: BrowserHostOptions) {
       session.generation = t.generation;
       client.setTimeout(0);
       // The watchdog closes the pipe even if the next database check hangs.
-      let expires = performance.now() + ms;
-      const valid = () => !stopping && session.client === client && !client.destroyed && performance.now() < expires;
+      const valid = () => !stopping && session.client === client && !client.destroyed && left() > 0;
       const revoke = () => { client.destroy(); upstream.destroy(); };
       const upstream = connect(session.port, '127.0.0.1');
       session.upstream = upstream;
@@ -357,11 +387,11 @@ export async function startBrowserHost(options: BrowserHostOptions) {
         if (checking) return;
         checking = true;
         try {
-          const left = await authorize(pool, queue, t);
-          if (!valid()) return revoke();
-          expires = performance.now() + left;
+          const next = await authorize(pool, queue, t);
+          if (!valid() || next() <= 0) return revoke();
+          left = next;
           clearTimeout(expiry);
-          expiry = setTimeout(revoke, Math.min(left, 2147483647));
+          expiry = setTimeout(revoke, Math.min(left(), 2147483647));
         } catch { revoke(); }
         finally { checking = false; }
       }, Math.max(50, Math.min(1000, ms / 3)));

@@ -1,0 +1,10 @@
+{"event": "established", "ms": 1798700220541}
+{"event": "confirmed", "ms": 1798700267928, "observed": 5, "freeze": 6, "lines": 7, "frames": 1}
+{"event": "confirmed", "ms": 1798700273752, "observed": 7, "freeze": 8, "lines": 9, "frames": 10}
+{"event": "confirmed", "ms": 1798700278086, "observed": 9, "freeze": 10, "lines": 11, "frames": 1}
+{"event": "confirmed", "ms": 1798700282942, "observed": 11, "freeze": 12, "lines": 13, "frames": 2}
+{"event": "confirmed", "ms": 1798700287685, "observed": 13, "freeze": 14, "lines": 15, "frames": 2}
+{"event": "withheld", "ms": 1798700287698, "payloadBytes": 273, "nonce": "25af9913-b455-4aec-a4ae-e98e594396e9"}
+{"event": "fenced", "ms": 1798700287729, "signal": "SIGKILL"}
+{"event": "promoted", "ms": 1798700293178}
+{"event": "verified", "ms": 1798700299201}

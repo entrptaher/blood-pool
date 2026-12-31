@@ -78,6 +78,8 @@ Set `browser: { mode: 'playwright', trusted: true }` on a dedicated worker. Its 
 
 Run `npm run demo:handoff` on a Linux sandbox host with Chromium. [The demo](examples/node/live.mjs) types an unsaved draft, interrupts the processor and reattaches on the next attempt. The tab and its JavaScript stay alive on an independent browser host.
 
+In the [worker crash test](src/node/__tests__/continuity.test.ts), the site saw one login, one page load and one WebSocket connection. The tab answered two new messages while no worker was running.
+
 **If the browser host itself dies**, opt into [checkpoint failover](docs/node.md#browser-host-failover). Run `npm run demo:failover` to see a fresh Chromium instance recover a saved form draft. Only the data your handler saved survives.
 
 [Deploy the browser host](docs/node.md#live-chromium-handoff) · [Two-server tests](bench/handoff/README.md) · [Experimental VM replication](bench/replication/README.md)
@@ -98,7 +100,9 @@ Use [`ctx.browserWrite()`](docs/node.md#recover-a-browser-write) for a site that
 
 [Chromium checkout tests](src/node/__tests__/online-failover.test.ts) · [VM failover experiment](bench/replication/README.md#automatic-process-fencing) · [Cross-server TLS measurements](bench/replication/README.md#cross-server-transport)
 
-The SDK restores application data in a fresh browser. The separate VM experiment retained **12/12 acknowledged inputs** after automatic takeover. The last unacknowledged input rolled back. Check the saved evidence with `npm run verify:replication`.
+**Deploying multiple hosts?** [Drain older hosts before upgrading](docs/node.md#deploying-across-failure-domains). The SDK limits how long an isolated browser can keep accepting commands without PostgreSQL confirmation.
+
+The [separate VM experiment](bench/replication/online/) kept a secure WebSocket and an unsaved draft through a browser VM crash on a controlled site. The SDK restores application data in a fresh browser when its browser host dies. Check the saved evidence with `npm run verify:replication`.
 
 ## How recovery works
 
