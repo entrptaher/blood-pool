@@ -84,7 +84,21 @@ Run `npm run demo:handoff` on a Linux sandbox host with Chromium. [The demo](exa
 
 **Silent browser host?** In a [local cold-start benchmark](bench/handoff/README.md#silent-host-latency), the SDK cut median attachment time from 35.77 s to 1.78 s. [Tune the deadlines](docs/node.md#browser-host-failover) for your network.
 
-**VM experiment** · In [three offline Chromium latency trials](bench/replication/README.md#checkpoint-latency), standbys retained 36 of 36 acknowledged inputs. All three later unacknowledged inputs rolled back. This runs separately from the SDK. Check the logs with `npm run verify:replication`.
+### What if the site saved the order before the crash?
+
+![The first browser submits an order. The reply is lost. A standby signs in and finds the receipt using the saved reference.](assets/checkout.svg)
+
+Use [`ctx.browserWrite()`](docs/node.md#recover-a-browser-write) for a site that accepts a stable reference. On retry, the worker checks the receipt before deciding whether it can safely submit again.
+
+| What the standby sees | Action | Orders in the test |
+| --- | --- | ---: |
+| Receipt found | Return the saved order | 1 |
+| Missing receipt, site guarantees deduplication | Resubmit with the same key | 1 |
+| Missing receipt, no such guarantee | Stop for review | 1 |
+
+[Chromium checkout tests](src/node/__tests__/online-failover.test.ts) · [VM failover experiment](bench/replication/README.md#automatic-process-fencing) · [Cross-server TLS measurements](bench/replication/README.md#cross-server-transport)
+
+The SDK restores application data in a fresh browser. The separate VM experiment retained **12/12 acknowledged inputs** after automatic takeover. The last unacknowledged input rolled back. Check the saved evidence with `npm run verify:replication`.
 
 ## How recovery works
 

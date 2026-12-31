@@ -18,7 +18,7 @@ def record(event, **values):
         print(json.dumps(row), file=out, flush=True)
         os.fsync(out.fileno())
 
-def inject(unit, compare, lose_backup=False):
+def inject(unit, compare, lose_backup=False, stall=None):
     wait_for(lambda: len(trace()) >= 5, 180)
     if not role_ok('primary'):
         raise RuntimeError('COLO primary required')
@@ -52,7 +52,9 @@ def inject(unit, compare, lose_backup=False):
             os.fsync(sink.fileno())
             record('released', value=value, freezeLine=stop, traceLines=gate.count,
                    requested=modes[index], waitUs=(time.monotonic_ns()-started)//1000)
-        if not lose_backup:
+        if stall is not None:
+            stall()
+        elif not lose_backup:
             pid = fence(unit, 'primary')
             record('fenced', sourcePid=pid, signal='SIGKILL', sourceGone=True)
     Path('evidence/primary.trace').write_bytes(Path('primary/trace').read_bytes())
@@ -62,6 +64,9 @@ def inject(unit, compare, lose_backup=False):
 def promote(event):
     if event.get('event')!='fenced' or event.get('sourceGone') is not True or event.get('signal')!='SIGKILL':
         raise ValueError('No fence evidence')
+    resume()
+
+def resume():
     try:
         query('secondary','yank',instances=[{'type':'migration'}])
     except RuntimeError as e:
@@ -84,6 +89,8 @@ def promote(event):
 
 if __name__=='__main__':
     os.umask(0o077)
+    if any(Path(role, 'supervised.json').exists() for role in ('primary', 'secondary')):
+        raise RuntimeError('This pair is under independent supervision')
     if sys.argv[1] == 'local-promote':
         # Only accept the last event from this controller's fresh, private run.
         rows = Path('evidence/events.jsonl').read_text().splitlines()

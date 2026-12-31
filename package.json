@@ -20,12 +20,12 @@
     "demo:playwright": "npm run build && node examples/node/playwright.mjs",
     "demo:browser": "npm run build && node examples/node/browser-demo.mjs",
     "demo": "npm run build && node examples/demo.mjs",
-    "test": "npm run build && node --test \"dist/**/*.test.js\"",
+    "test": "npm run build && node --test --test-concurrency=2 \"dist/**/*.test.js\"",
     "migrate": "node dist/db/migrate.js",
     "worker": "node dist/cli.js worker",
     "api": "node dist/cli.js api",
-    "verify:replication": "node --test bench/replication/verify.test.mjs bench/replication/verify-colo.test.mjs",
-    "test:replication": "npm run verify:replication && node --test bench/replication/stream.test.mjs && cd bench/replication && python3 -B -m unittest test_gate",
+    "verify:replication": "node --test bench/replication/verify.test.mjs bench/replication/verify-colo.test.mjs && node bench/replication/stream-bench.mjs verify bench/replication/results/stream/primary.json bench/replication/results/stream/secondary.json",
+    "test:replication": "npm run verify:replication && node --test bench/replication/stream.test.mjs bench/replication/stream-bench.test.mjs && cd bench/replication && python3 -B -m unittest test_gate test_supervisor",
     "bench": "bash bench/run.sh",
     "prepack": "npm run build"
   },
@@ -37,8 +37,8 @@
     "playwright-core": "1.66.1"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "typescript": "^5.9.0"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {

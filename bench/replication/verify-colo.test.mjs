@@ -104,3 +104,23 @@ test('the live TLS trial withholds an applied input after the standby is killed'
   assert.equal(source[1].split(' ')[2], next.value);
   assert.equal(read('latency-loss','released.log').trim(), source[0]);
 });
+
+test('the independent controller fences the armed primary before takeover', () => {
+  const rows = read('supervised','controller.jsonl').trim().split('\n').map(row => JSON.parse(row));
+  const [armed, suspected, fenced, recovered] = rows;
+  assert.deepEqual(rows.map(row => row.event), ['armed','suspected','fenced','recovered']);
+  assert(rows.every((row, i) => Number.isSafeInteger(row.ms) && (!i || row.ms >= rows[i - 1].ms)));
+  const { pair } = armed;
+  assert.notEqual(pair.primary.boot, pair.secondary.boot);
+  assert.equal(suspected.observed.status, 'stopped');
+  assert.deepEqual(fenced.proof.pair, pair);
+  assert.equal(fenced.proof.sourcePid, pair.primary.pid);
+  assert.equal(fenced.proof.sourceGone, true);
+  assert.equal(fenced.proof.signal, 'SIGKILL');
+  assert.equal(recovered.run, pair.run);
+  const data = evidence(dir('supervised'));
+  const death = data.events.find(row => row.event === 'fenced');
+  assert.equal(death.sourcePid, pair.primary.pid);
+  assert.equal(death.run, pair.run);
+  assert.equal(verifyColo(data).released, 12);
+});

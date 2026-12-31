@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 306" width="960" height="306" role="img" aria-labelledby="title desc">
+  <title id="title">One order across two browser sessions</title>
+  <desc id="desc">The first browser submits an order. The site saves it but the browser dies before receiving the response. A fresh browser signs in and finds the receipt using the same reference.</desc>
+  <defs>
+    <linearGradient id="surface" x2=".8" y2="1"><stop stop-color="#21141e"/><stop offset="1" stop-color="#0f0c12"/></linearGradient>
+    <linearGradient id="ruby" x2="1" y2=".6"><stop stop-color="#ff806f"/><stop offset=".48" stop-color="#ff315a"/><stop offset="1" stop-color="#cb0639"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#fb2446" stop-opacity=".26"/><stop offset="1" stop-color="#fa1236" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#ffd6da" opacity=".12"/></pattern>
+    <g id="window" stroke-width="2">
+      <rect x="-66" y="-44" width="132" height="88" rx="11" fill="#291923" stroke="#b46b80"/>
+      <path d="M-65-23H65" stroke="#865162"/>
+      <path d="M-52-33h.1m9 0h.1m9 0h.1" stroke-width="5" stroke="#ff96a1" stroke-linecap="round"/>
+      <path d="M-51-9h64m-64 13h35" stroke="#a67383" stroke-width="5" stroke-linecap="round"/>
+      <rect x="-52" y="17" width="53" height="14" rx="4" fill="url(#ruby)"/>
+    </g>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;text-anchor:middle}
+      .stage{font-size:23px;font-weight:700;fill:#fff5f4;letter-spacing:-.4px}
+      .note{font-size:18px;fill:#d5bbc7}
+      .tag{font:600 14px Menlo,Consolas,monospace;letter-spacing:2px;fill:#ff8297}
+      .packet{stroke-dasharray:20 180;opacity:0}
+      @media(prefers-reduced-motion:no-preference){
+        .packet{animation:move 6s linear infinite}.second{animation-delay:2.5s}
+        .burst{animation:warn 6s ease infinite;transform-origin:480px 131px}
+        .check{animation:stamp 6s ease infinite;transform-origin:819px 155px}
+        .click{animation:click 6s ease infinite}
+      }
+      @keyframes move{0%,9%{stroke-dashoffset:22;opacity:0}10%{opacity:1}36%{stroke-dashoffset:-165;opacity:1}37%,100%{opacity:0}}
+      @keyframes warn{0%,28%,54%,100%{transform:scale(.93);opacity:.58}37%{transform:scale(1.12);opacity:1}}
+      @keyframes stamp{0%,68%{opacity:.4}76%{transform:scale(1.18);opacity:1}83%,100%{transform:scale(1);opacity:1}}
+      @keyframes click{0%,19%,100%{transform:translate(0,0)}9%{transform:translate(-6px,-5px)}}
+    </style>
+  </defs>
+  <rect width="960" height="306" rx="20" fill="url(#surface)"/>
+  <rect x="12" y="58" width="936" height="144" fill="url(#grid)"/>
+  <g class="tag"><text x="165" y="40">01 / PRIMARY</text><text x="480" y="40">02 / CRASH</text><text x="795" y="40">03 / STANDBY</text></g>
+  <g fill="none" stroke="#95445f" stroke-width="2" stroke-linecap="round">
+    <path d="M260 126h142m-9-8 9 8-9 8m170-8h142m-9-8 9 8-9 8"/>
+    <g stroke="#ff4965" stroke-width="4"><path class="packet" d="M260 126h142"/><path class="packet second" d="M563 126h142"/></g>
+  </g>
+  <use href="#window" x="165" y="123"/>
+  <path class="click" d="m156 148 27 10-11 4 7 12-6 4-8-13-7 8Z" stroke="#28121f" stroke-width="2" fill="#fff5f4"/>
+  <g class="burst">
+    <ellipse cx="480" cy="126" rx="108" ry="88" fill="url(#halo)"/>
+    <circle cx="480" cy="126" r="50" fill="none" stroke="#d04260" stroke-width="2" stroke-dasharray="3 8"/>
+    <circle cx="480" cy="126" r="35" fill="#4b1327" stroke="#ff4b67" stroke-width="2"/>
+    <path d="m468 114 24 24m0-24-24 24" stroke="#ff8998" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <use href="#window" x="788" y="123"/>
+  <path d="M782 94l6 4 6-4 6 4 6-4 6 4 6-4 6 4 6-4 6 4 6-4v85l-6-4-6 4-6-4-6 4-6-4-6 4-6-4-6 4-6-4-6 4Z" fill="#ffeae8"/>
+  <path d="M793 111h36m-36 10h24m-24 11h14" stroke="#a95a6d" stroke-width="4" stroke-linecap="round"/>
+  <g class="check"><circle cx="819" cy="155" r="20" fill="url(#ruby)"/><path d="m810 155 6 6 12-13" stroke="white" stroke-width="4" stroke-linecap="round" fill="none"/></g>
+  <g class="stage"><text x="165" y="230">Submit once</text><text x="480" y="230">Reply lost</text><text x="795" y="230">Find the receipt</text></g>
+  <g class="note"><text x="165" y="261">Save the reference</text><text x="480" y="261">The order still exists</text><text x="795" y="261">Sign in and verify</text></g>
+</svg>

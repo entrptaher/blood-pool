@@ -20,9 +20,32 @@ Compare modes **within a row**. The two sandboxes lacked a private direct route.
 
 The trigger reapplies the current interval through QMP, which [signals the checkpoint event in QEMU 11.1.4](https://github.com/qemu/qemu/blob/v11.1.4/migration/colo.c#L60-L80). This is version-specific. Preserve the dedicated local trace and QMP socket in a trusted directory. Treat a missing monitor, broken connection, inconsistent trace or expired deadline as a failed replication attempt. Stop publishing and fence before recovery. Rebuild a standby before resuming protected output.
 
+## Cross-server transport
+
+Two separate Instabox sandboxes exchanged 40 random payloads on December 31, 2026 UTC. The secondary was on dev-1, the primary on dev-2. The route ran through a controller over two authenticated SSH streams carrying the end-to-end TLS 1.3 connection. There was no private direct route. Both peers verified the other certificate and matched a transcript of SHA-256 acknowledgements. Each median covers five sequential sends, including receiver hashing and the reply. The first handshake is excluded.
+
+| Payload | [Primary → secondary](results/stream/primary.json) | [Secondary → primary](results/stream/secondary.json) |
+| --- | ---: | ---: |
+| 4 KiB | 857 ms | 1,273 ms |
+| 64 KiB | 2,017 ms | 1,711 ms |
+| 1 MiB | 3,211 ms | 3,866 ms |
+| 4 MiB | 3,721 ms | 6,233 ms |
+
+The 4 MiB transfers delivered 1.075 and 0.642 MiB/s respectively. These measurements include relay and network overhead. The VM trial overlapped this run on the same hosts and used the separate shared-file transport. Neither trial measures direct private-network VM replication. This relay is too slow for interactive synchronous replication. Measure a private route between nearby peers before making a latency commitment.
+
+To benchmark a route, generate one disposable pair with `bash "$lab/stream-certs.sh" "$unit" "$PWD/certs"` outside the repository. Transfer just the matching role directory to each peer over a trusted channel. Run the secondary first, then the primary within 120 seconds. Set `ip` to the secondary bind address there and to the target address on the primary. A preconfigured private tunnel can use loopback at each endpoint. Never expose a public listener.
+
+```sh
+node "$lab/stream-bench.mjs" "$role" "$ip" 36197 "$unit" "$PWD/certs/$role" >"$role.json"
+# On the controller after bringing back the two reports
+node "$lab/stream-bench.mjs" verify primary.json secondary.json
+```
+
+Destroy the test key directories after the run. The harness exercises the same TLS bridge as the VM, replacing QEMU with two local socket endpoints. It measures no Chromium operations.
+
 ## Check the evidence
 
-From the repo root with Node 22+, run `npm run verify:replication`. No VM, Chromium or npm install is needed for this check. The runs used two distinct Instabox sandboxes on December 30, 2026 UTC. Physical host placement was unknown. The tests compare the committed logs with two independent reads after promotion and reject incomplete or tampered evidence. They cannot independently attest the physical machines or replay a deleted RAM image.
+From the repo root with Node 22+, run `npm run verify:replication`. No VM, Chromium or npm install is needed for this check. The runs used two distinct Instabox sandboxes on December 30–31, 2026 UTC. Physical host placement was unknown. The tests compare the committed logs with two independent reads after promotion and reject incomplete or tampered evidence. They cannot independently attest the physical machines or replay a deleted RAM image.
 
 | Test | Released | Verified after promotion | What happened |
 | --- | ---: | ---: | --- |
@@ -102,7 +125,7 @@ bash "$lab/start-peer.sh" primary tls "$unit" challenge "$secondary_ip" 36197 "$
 python3 "$lab/challenge.py" inject "$unit-primary" --compare
 ```
 
-Follow the trusted manual promotion and cleanup below. The [stream](stream.mjs) authenticates both ends with TLS 1.3 and checks the role, pair and ALPN before bridging. It accepts one connection, closes on failure and never reconnects or promotes. Stop the role and role-link user units after the trial. Use a fresh pair and full sync after a disconnect. Direct TLS was verified on loopback only.
+Follow the trusted manual promotion and cleanup below. The [stream](stream.mjs) authenticates both ends with TLS 1.3 and checks the role, pair and ALPN before bridging. It accepts one connection, closes on failure and never reconnects or promotes. Stop the role and role-link user units after the trial. Use a fresh pair and full sync after a disconnect. The full VM stream ran over loopback. The separate cross-server transport measurement used a relay.
 
 ### Two-host challenge
 
@@ -119,6 +142,22 @@ python3 "$lab/challenge.py" inject "$unit-primary" --compare
 ```
 
 Verify the source VM has actually exited and cannot restart. Through a trusted control channel pass only the last `fenced` JSON record to `python3 "$lab/challenge.py" promote` on dev-1. This is an operator-controlled test. For the repeat run, a missing controller import was corrected before any challenges were injected. Never accept untrusted promotion input. Combine the two evidence directories, concatenating the event logs in primary then standby order. Run `node "$lab/verify-colo.mjs" evidence` on that combined directory. Stop remaining test units, remove RAM, key and transport files. For the timer workload, pass `ticks` to start-peer.sh and use `colo.py trial "$unit-primary" --split` and `colo.py promote`.
+
+### Automatic process fencing
+
+In the [supervised two-host trial](results/supervised/controller.jsonl), a third machine observed the suspended source and confirmed its death before promotion. It recorded 2.487 s from suspicion to verified fencing and 6.430 s from suspicion through two reads of the promoted browser. These intervals exclude initial detection. The [guest evidence](results/supervised/events.jsonl) shows all 12 released inputs survived in memory and the unsaved form. The thirteenth rolled back. The two management endpoints stayed reachable. The shared-file relay and the separate TLS benchmark ran concurrently. Neither the hosts nor the controller lost power.
+
+Run [supervisor.py](supervisor.py) from a third trusted machine after `start-peer.sh` starts both challenge VMs. Use a fresh unit ID, a private work directory per peer at the same absolute path, and identical lab scripts. Let the supervisor own injection and promotion. Preserve the JSON lines from its standard output.
+
+```sh
+python3 bench/replication/supervisor.py dev-2 dev-1 "$work" "$lab" "$unit" --trial >controller.jsonl
+```
+
+SSH requires pinned host keys and noninteractive access. Add `--bx /path/to/instabox` to use the authenticated Instabox management channel. With `--trial`, the challenge releases twelve inputs, applies a thirteenth, then suspends the primary process. Omit the flag to monitor without injecting a fault. The supervisor samples at one-second intervals plus management latency. It requires two consistent stopped or exited observations, or 30 seconds without checkpoint progress. It checks again before acting.
+
+The controller binds a random run ID to both boot IDs, service invocations and process identities. It uses a Linux PID file descriptor to terminate a stalled source and requires both process disappearance and an inactive or failed non-restarting service before requesting takeover. The standby consumes the matching proof once. Combine and verify the trial evidence as above.
+
+The management channel and host accounts must remain trusted. This single controller handles a VM process failure while both hosts remain manageable. It cannot power off a partitioned machine or elect a replacement controller. If management fails or a run is interrupted, stop publishing, independently check both hosts and rebuild a fresh pair. Never clear a run marker to retry a promotion.
 
 ### Single checkpoint control
 

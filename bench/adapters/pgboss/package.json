@@ -11,7 +11,7 @@
   "license": "ISC",
   "dependencies": {
     "pg": "^8.23.1",
-    "pg-boss": "^12.43.0"
+    "pg-boss": "^12.44.0"
   },
   "type": "module"
 }

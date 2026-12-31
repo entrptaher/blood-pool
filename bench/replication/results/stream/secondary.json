@@ -1,0 +1,119 @@
+{
+  "role": "secondary",
+  "pair": "bp-zl-1798698187546",
+  "node": "v22.23.5",
+  "finished": "2026-12-31T06:28:05.576Z",
+  "transcriptSha256": "efcd9bf3c6980806c16bc2317f8c0eb62dad89e4863ebf5d9851be4b9e9dd4c0",
+  "samples": [
+    {
+      "bytes": 4096,
+      "ackNs": 855900477
+    },
+    {
+      "bytes": 65536,
+      "ackNs": 1711256387
+    },
+    {
+      "bytes": 1048576,
+      "ackNs": 9387359596
+    },
+    {
+      "bytes": 4194304,
+      "ackNs": 6233264063
+    },
+    {
+      "bytes": 4096,
+      "ackNs": 1425464293
+    },
+    {
+      "bytes": 65536,
+      "ackNs": 1600843939
+    },
+    {
+      "bytes": 1048576,
+      "ackNs": 3865885725
+    },
+    {
+      "bytes": 4194304,
+      "ackNs": 5241827898
+    },
+    {
+      "bytes": 4096,
+      "ackNs": 1272681766
+    },
+    {
+      "bytes": 65536,
+      "ackNs": 1601355706
+    },
+    {
+      "bytes": 1048576,
+      "ackNs": 2457624016
+    },
+    {
+      "bytes": 4194304,
+      "ackNs": 7554012035
+    },
+    {
+      "bytes": 4096,
+      "ackNs": 1010953341
+    },
+    {
+      "bytes": 65536,
+      "ackNs": 2169410909
+    },
+    {
+      "bytes": 1048576,
+      "ackNs": 3014264760
+    },
+    {
+      "bytes": 4194304,
+      "ackNs": 5420167775
+    },
+    {
+      "bytes": 4096,
+      "ackNs": 1687761583
+    },
+    {
+      "bytes": 65536,
+      "ackNs": 2065983741
+    },
+    {
+      "bytes": 1048576,
+      "ackNs": 3962277596
+    },
+    {
+      "bytes": 4194304,
+      "ackNs": 7304333401
+    }
+  ],
+  "summary": [
+    {
+      "bytes": 4096,
+      "rounds": 5,
+      "medianMs": 1272.682,
+      "maxMs": 1687.762,
+      "medianMiBps": 0.003
+    },
+    {
+      "bytes": 65536,
+      "rounds": 5,
+      "medianMs": 1711.256,
+      "maxMs": 2169.411,
+      "medianMiBps": 0.037
+    },
+    {
+      "bytes": 1048576,
+      "rounds": 5,
+      "medianMs": 3865.886,
+      "maxMs": 9387.36,
+      "medianMiBps": 0.259
+    },
+    {
+      "bytes": 4194304,
+      "rounds": 5,
+      "medianMs": 6233.264,
+      "maxMs": 7554.012,
+      "medianMiBps": 0.642
+    }
+  ]
+}

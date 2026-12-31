@@ -254,6 +254,35 @@ A browser disconnect normally fails the pending Playwright call. Let that failur
 
 **Partitions and writes** · An unreachable host may still be running. Losing a lease prevents it from committing Blood Pool results, but cannot undo a submitted form or prevent a detached page from issuing requests. Use this mode only for safe replays. For irreversible actions use destination-side idempotency, the [receipt protocol](adapters.md#when-the-runtime-resends), or operator reconciliation. Keep this feature off when these guarantees are unavailable.
 
+### Recover a browser write
+
+Use `ctx.browserWrite` as a top-level checkpoint for a destination you control or whose receipt semantics you have verified. Keep a stable operation name, destination, account and payload across retries. Establish the session again on a new browser, then check the account and cart before calling this helper. Never put passwords or cookies in job data, logs or step results.
+
+```js
+// Inside a replay-safe Playwright processor, after signing in.
+const page = ctx.browser.contexts()[0].pages()[0];
+return ctx.browserWrite('place-order', {
+  async submit(reference) {
+    await page.goto('https://shop.example.org/checkout');
+    await page.fill('[name=reference]', reference);
+    await page.getByRole('button', { name: 'Place order' }).click();
+    return page.locator('output').innerText();
+  },
+  async lookup(reference) {
+    const reply = await page.goto('https://shop.example.org/orders/' + encodeURIComponent(reference));
+    if (reply?.status() === 404) return null;
+    if (!reply?.ok()) throw new Error('Receipt lookup failed');
+    return page.locator('output').innerText();
+  },
+});
+```
+
+The first checkpoint saves a reference derived from job ID, checkpoint position and name. The next saves `{via, receipt}` as JSON. If the outcome is uncertain, the next attempt calls `lookup` first, even if the initial worker died before sending anything. A lookup error prevents submission. A confirmed receipt returns `via: 'lookup'`. A submission returns `via: 'post'`.
+
+A missing receipt must return `null`. By default the attempt fails and later retries only look up the receipt. Once the retry budget is exhausted the job is **failed**. Inspect the saved intent and reconcile with the site before creating another job. A new job gets a new reference. This helper does not create a held `ctx.effect` record. Enable `destinationDeduplicates: true` only if the site atomically enforces uniqueness of the exact submitted reference for the entire retry window. A successful lookup must verify the intended order. A new tab, ordinary button click or queue deduplication alone provides no such protection.
+
+The [integration tests](../src/node/__tests__/online-failover.test.ts) use a local HTTP checkout and real Chromium. Each run kills the primary browser service after PostgreSQL commits an order, before any HTTP response. The standby signs into the same test cart with a new cookie. One path returns a receipt after one POST. A stale lookup on a deduplicating destination requires two POSTs but records one order. With no deduplication the worker declines a second POST and exhausts its two attempts. All three paths check the destination ledger. This fixture tests application recovery, separate from live VM migration or retaining a third-party login.
+
 ## Browser boundaries
 
 The following restrictions apply to the default broker. Browser access is opt-in. Without `browser`, page requests are rejected. With `browser: {}`, use `page.setContent(html)` for offline static HTML with JavaScript disabled. With `allowHosts`, use `page.goto(url)`. The worker proxies HTTPS GETs to exact public hostnames on port 443, including page resources. Redirects, cookie forwarding, arbitrary JavaScript evaluation, browser automation of writes and WebSockets are outside this interface. Await each browser command in order. Use `title()`, `textContent(css)` and `close()`. The default is four total pages per attempt and a 15-second browser operation timeout.

@@ -1,7 +1,7 @@
 export { Queue, JobHandle, JobStateError, QueueError } from './queue.js';
 export type { QueueOptions, AddOptions, WaitOptions, RequestOptions } from './queue.js';
 export { Worker, type WorkerOptions, type PlaywrightWorkerOptions } from './worker.js';
-export type { Context, Job, Processor, PlaywrightContext, PlaywrightProcessor } from './handler.js';
+export type { BrowserWrite, Context, Job, Processor, PlaywrightContext, PlaywrightProcessor } from './handler.js';
 export type { BrowserOptions } from './browser.js';
 export type { BrowserClient, BrowserPage } from './browser-client.js';
 export type { WorkerInfo } from '../core/registry.js';

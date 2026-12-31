@@ -18,6 +18,6 @@ process.once('message', async () => {
     complete: await store.complete(claim, { from: 'stalled' }),
   };
   await closePool(pool);
-  process.send!(results, () => process.disconnect());
+  process.send!(results, () => process.disconnect?.());
 });
 process.send!({ generation: claim.generation });

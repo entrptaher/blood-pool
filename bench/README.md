@@ -10,6 +10,8 @@ This is a port of the reference harness at `/data/workspace/bp-bench/suite`. The
 it has to reproduce are in `docs/research/32-correctness-benchmark-results.md`; the methodology is
 `docs/research/29-benchmark-methodology-and-workloads.md`.
 
+The adapter manifests now request BullMQ 6.9.11 and pg-boss 12.44.0 or compatible updates. The published comparisons retain their original versions. To reproduce those measurements, install the exact versions in each adapter’s `VERSION` file.
+
 ## Layout
 
 ```

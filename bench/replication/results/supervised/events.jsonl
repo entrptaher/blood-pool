@@ -1,0 +1,41 @@
+{"event": "injected", "ms": 1798698423406, "value": "048435098cce99c99fbaec6f61e40df8"}
+{"event": "applied", "ms": 1798698423611, "value": "048435098cce99c99fbaec6f61e40df8", "traceLines": 7}
+{"event": "released", "ms": 1798698428974, "value": "048435098cce99c99fbaec6f61e40df8", "freezeLine": 8, "traceLines": 9, "requested": false, "waitUs": 5363248}
+{"event": "injected", "ms": 1798698428975, "value": "b79120ae6b7e0c3e4b2295a51101e5f6"}
+{"event": "applied", "ms": 1798698429138, "value": "b79120ae6b7e0c3e4b2295a51101e5f6", "traceLines": 9}
+{"event": "released", "ms": 1798698434535, "value": "b79120ae6b7e0c3e4b2295a51101e5f6", "freezeLine": 10, "traceLines": 11, "requested": true, "waitUs": 5397080}
+{"event": "injected", "ms": 1798698434536, "value": "a5a12ec0d5b8241895a36cea2b174385"}
+{"event": "applied", "ms": 1798698434783, "value": "a5a12ec0d5b8241895a36cea2b174385", "traceLines": 11}
+{"event": "released", "ms": 1798698440281, "value": "a5a12ec0d5b8241895a36cea2b174385", "freezeLine": 12, "traceLines": 13, "requested": true, "waitUs": 5497676}
+{"event": "injected", "ms": 1798698440282, "value": "1550fb6f4f52eaae30b9425eb4b3670a"}
+{"event": "applied", "ms": 1798698440468, "value": "1550fb6f4f52eaae30b9425eb4b3670a", "traceLines": 13}
+{"event": "released", "ms": 1798698446174, "value": "1550fb6f4f52eaae30b9425eb4b3670a", "freezeLine": 14, "traceLines": 15, "requested": false, "waitUs": 5705751}
+{"event": "injected", "ms": 1798698446175, "value": "e2aeee1e3a8f3699f31a71b6cc1bbccd"}
+{"event": "applied", "ms": 1798698446403, "value": "e2aeee1e3a8f3699f31a71b6cc1bbccd", "traceLines": 15}
+{"event": "released", "ms": 1798698453140, "value": "e2aeee1e3a8f3699f31a71b6cc1bbccd", "freezeLine": 16, "traceLines": 17, "requested": false, "waitUs": 6737231}
+{"event": "injected", "ms": 1798698453141, "value": "5fb5ee7aa77e2d677a58918eb553d375"}
+{"event": "applied", "ms": 1798698453388, "value": "5fb5ee7aa77e2d677a58918eb553d375", "traceLines": 17}
+{"event": "released", "ms": 1798698458164, "value": "5fb5ee7aa77e2d677a58918eb553d375", "freezeLine": 18, "traceLines": 19, "requested": true, "waitUs": 4775842}
+{"event": "injected", "ms": 1798698458165, "value": "80a4aa46cbc5fb79ba06cad2d07a9060"}
+{"event": "applied", "ms": 1798698458232, "value": "80a4aa46cbc5fb79ba06cad2d07a9060", "traceLines": 19}
+{"event": "released", "ms": 1798698463028, "value": "80a4aa46cbc5fb79ba06cad2d07a9060", "freezeLine": 20, "traceLines": 21, "requested": true, "waitUs": 4796455}
+{"event": "injected", "ms": 1798698463029, "value": "31f9c954982ccacc4b246be6d32c9445"}
+{"event": "applied", "ms": 1798698463094, "value": "31f9c954982ccacc4b246be6d32c9445", "traceLines": 21}
+{"event": "released", "ms": 1798698469619, "value": "31f9c954982ccacc4b246be6d32c9445", "freezeLine": 22, "traceLines": 23, "requested": false, "waitUs": 6525056}
+{"event": "injected", "ms": 1798698469620, "value": "8cbd06fd23111abe62fd3842db21eaf3"}
+{"event": "applied", "ms": 1798698469682, "value": "8cbd06fd23111abe62fd3842db21eaf3", "traceLines": 23}
+{"event": "released", "ms": 1798698475779, "value": "8cbd06fd23111abe62fd3842db21eaf3", "freezeLine": 24, "traceLines": 25, "requested": false, "waitUs": 6097068}
+{"event": "injected", "ms": 1798698475785, "value": "d41b41aa90cd2b573f9a94ad564e59f9"}
+{"event": "applied", "ms": 1798698476079, "value": "d41b41aa90cd2b573f9a94ad564e59f9", "traceLines": 25}
+{"event": "released", "ms": 1798698481328, "value": "d41b41aa90cd2b573f9a94ad564e59f9", "freezeLine": 26, "traceLines": 27, "requested": true, "waitUs": 5248780}
+{"event": "injected", "ms": 1798698481329, "value": "2b30e2c7d34b1646aa16c4abe9883b8f"}
+{"event": "applied", "ms": 1798698481516, "value": "2b30e2c7d34b1646aa16c4abe9883b8f", "traceLines": 27}
+{"event": "released", "ms": 1798698486790, "value": "2b30e2c7d34b1646aa16c4abe9883b8f", "freezeLine": 28, "traceLines": 29, "requested": true, "waitUs": 5274446}
+{"event": "injected", "ms": 1798698486792, "value": "3e270eb2fa17439fdee562613a56719a"}
+{"event": "applied", "ms": 1798698486900, "value": "3e270eb2fa17439fdee562613a56719a", "traceLines": 29}
+{"event": "released", "ms": 1798698493194, "value": "3e270eb2fa17439fdee562613a56719a", "freezeLine": 30, "traceLines": 31, "requested": false, "waitUs": 6293871}
+{"event": "injected", "ms": 1798698493194, "value": "3ba68437e64ebe2cff0cf913ccf23807"}
+{"event": "applied", "ms": 1798698493448, "value": "3ba68437e64ebe2cff0cf913ccf23807", "traceLines": 31}
+{"event": "fenced", "ms": 1798698501968, "sourcePid": 574469, "sourceGone": true, "signal": "SIGKILL", "run": "14ca7d346eb88955cb865e3144f8a1d6"}
+{"event": "promoted", "ms": 1798698504503, "status": {"status": "running", "running": true}, "colo": {"last-mode": "secondary", "mode": "none", "reason": "request"}}
+{"event": "observed", "ms": 1798698505766}

@@ -11,11 +11,22 @@ export interface Job<Data = any> {
   attempt: number;
 }
 
+export interface BrowserWrite<Receipt> {
+  /** Include this reference in the actual write and return a JSON receipt. */
+  submit(reference: string): Promise<Receipt>;
+  /** Return null only for a missing receipt. Throw for network or validation errors. */
+  lookup(reference: string): Promise<Receipt | null>;
+  /** Only when the destination atomically enforces uniqueness of this reference. */
+  destinationDeduplicates?: boolean;
+}
+
 export interface Context<B = ReturnType<typeof createBrowserClient>> {
   /** Checkpoints are sequential. On replay the callback is skipped and the saved JSON is returned. */
   step<T>(name: string, run: () => T | Promise<T>): Promise<T>;
   /** A separate checkpoint. The runtime dispatches the request and returns the confirmed receipt. */
   effect<Receipt = unknown>(destination: string, request: unknown, name?: string): Promise<Receipt>;
+  /** Persist intent before submit. Look up an uncertain outcome before considering a retry. */
+  browserWrite<R>(name: string, action: BrowserWrite<R>): Promise<{ via: 'lookup' | 'post'; receipt: R }>;
   fetch: Bp['fetch'];
   browser: B;
   /** Set for checkpoint failover workers. A recovered page has a new JS runtime. */
@@ -86,6 +97,31 @@ export async function runHandler(
         throw new Error('Step names must be non-empty and cannot start with $');
       }
       return checkpoint(name, () => run());
+    },
+    async browserWrite<R>(name: string, action: BrowserWrite<R>) {
+      if (!name?.trim() || typeof action?.lookup !== 'function' || typeof action.submit !== 'function') {
+        throw new Error('Expected a named browser write with lookup and submit callbacks');
+      }
+      const dedupe = action.destinationDeduplicates === true;
+      // Bind the recovery policy into the step name. A rollout must never
+      // upgrade an ambiguous non-idempotent write to a retryable one.
+      const label = JSON.stringify([name, dedupe]);
+      let fresh = false;
+      const reference = await checkpoint('$intent:' + label, async index => {
+        fresh = true;
+        return effectKey(inv.job_id, index, name);
+      });
+      return checkpoint('$receipt:' + label, async () => {
+        if (!fresh) {
+          const receipt = await action.lookup(reference);
+          if (receipt === undefined) throw new Error('Missing lookup result');
+          if (receipt !== null) return { via: 'lookup' as const, receipt };
+          if (!dedupe) throw new Error('Unconfirmed browser write. Reconcile before resubmitting.');
+        }
+        const receipt = await action.submit(reference);
+        if (receipt == null) throw new Error('Missing submission receipt');
+        return { via: 'post' as const, receipt };
+      });
     },
     effect<Receipt>(destination: string, request: unknown, name = destination) {
       if (!destination?.trim() || !name?.trim()) throw new Error('Expected an effect destination and name');

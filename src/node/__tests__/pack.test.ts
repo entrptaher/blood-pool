@@ -130,3 +130,53 @@ test('rejects nested steps and reports unsupported inline closures', async t => 
   assert(!(await readFile(file, 'utf8')).includes('worker-secret'));
   assert.match((await captured.execute(file)).error, /captured variables/);
 });
+
+test('browser writes survive receipt loss and never repeat a confirmed action', async t => {
+  const f = await fixture(t);
+  const bundle = await pack('reports', async (job, ctx) => {
+    const result = await ctx.browserWrite('order', {
+      async submit(ref) { throw new Error('lost ' + ref); },
+      async lookup(ref) {
+        if (job.attempt !== 2) throw new Error('unnecessary lookup');
+        return { ref };
+      },
+    });
+    if (job.attempt === 2) throw new Error('after receipt');
+    return result;
+  }, f.dir);
+  assert.match((await f.execute(bundle)).error, /lost abc:0:order/);
+  assert.match((await f.execute(bundle, 2)).error, /after receipt/);
+  assert.equal((await f.execute(bundle, 3)).code, 0);
+  assert.deepEqual(f.steps.at(-1)?.output, { via: 'lookup', receipt: { ref: 'abc:0:order' } });
+});
+
+test('a caught ambiguous browser write cannot complete, change policy or submit again', async t => {
+  const f = await fixture(t);
+  const bundle = await pack('reports', async (job, ctx) => {
+    return ctx.browserWrite('order', {
+      destinationDeduplicates: job.attempt === 4,
+      async submit() { throw new Error('submitted'); },
+      async lookup() {
+        if (job.attempt === 2) throw new Error('lookup offline');
+        return null;
+      },
+    }).catch(() => 'ignored');
+  }, f.dir);
+  assert.match((await f.execute(bundle)).error, /submitted/);
+  assert.match((await f.execute(bundle, 2)).error, /lookup offline/);
+  assert.match((await f.execute(bundle, 3)).error, /Reconcile/);
+  assert.match((await f.execute(bundle, 4)).error, /checkpoint order/);
+  assert.equal(f.steps.length, 1);
+});
+
+test('a failed receipt lookup blocks even a deduplicated resubmission', async t => {
+  const f = await fixture(t);
+  const bundle = await pack('reports', async (_, ctx) => ctx.browserWrite('order', {
+    destinationDeduplicates: true,
+    async submit() { throw new Error('no response'); },
+    async lookup() { throw new Error('site unreachable'); },
+  }), f.dir);
+  assert.match((await f.execute(bundle)).error, /no response/);
+  assert.match((await f.execute(bundle, 2)).error, /site unreachable/);
+  assert.equal(f.steps.length, 1);
+});
